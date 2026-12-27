@@ -1,0 +1,146 @@
+diff --git a/adapter/outbound/base.go b/adapter/outbound/base.go
+index d6942ba..e1f8a01 100644
+--- a/adapter/outbound/base.go
++++ b/adapter/outbound/base.go
+@@ -224,9 +224,10 @@ func (b *BasicOption) NewTunnel() C.Tunnel {
+ 
+ type conn struct {
+ 	N.ExtendedConn
+-	chain       C.Chain
+-	pdChain     C.Chain
+-	adapterAddr string
++	routeAdapter C.ProxyAdapter
++	chain        C.Chain
++	pdChain      C.Chain
++	adapterAddr  string
+ }
+ 
+ func (c *conn) RemoteDestination() string {
+@@ -253,6 +254,10 @@ func (c *conn) ProviderChains() C.Chain {
+ }
+ 
+ // AppendToChains implements C.Connection
++func (c *conn) RouteAdapter() C.ProxyAdapter {
++	return c.routeAdapter
++}
++
+ func (c *conn) AppendToChains(a C.ProxyAdapter) {
+ 	c.chain = append(c.chain, a.Name())
+ 	c.pdChain = append(c.pdChain, a.ProxyInfo().ProviderName)
+@@ -290,19 +295,20 @@ func NewConn(c net.Conn, a C.ProxyAdapter) C.Conn {
+ 	default:
+ 		c = N.NewDeadlineConn(c) // most conn from outbound can't handle readDeadline correctly
+ 	}
+-	cc := &conn{N.NewExtendedConn(c), nil, nil, a.Addr()}
++	cc := &conn{ExtendedConn: N.NewExtendedConn(c), adapterAddr: a.Addr(), routeAdapter: a}
+ 	cc.AppendToChains(a)
+ 	return cc
+ }
+ 
+ type packetConn struct {
+ 	N.EnhancePacketConn
+-	chain       C.Chain
+-	pdChain     C.Chain
+-	adapterName string
+-	connID      string
+-	adapterAddr string
+-	resolveUDP  func(ctx context.Context, metadata *C.Metadata) error
++	routeAdapter C.ProxyAdapter
++	chain        C.Chain
++	pdChain      C.Chain
++	adapterName  string
++	connID       string
++	adapterAddr  string
++	resolveUDP   func(ctx context.Context, metadata *C.Metadata) error
+ }
+ 
+ func (c *packetConn) ResolveUDP(ctx context.Context, metadata *C.Metadata) error {
+@@ -325,6 +331,10 @@ func (c *packetConn) ProviderChains() C.Chain {
+ }
+ 
+ // AppendToChains implements C.Connection
++func (c *packetConn) RouteAdapter() C.ProxyAdapter {
++	return c.routeAdapter
++}
++
+ func (c *packetConn) AppendToChains(a C.ProxyAdapter) {
+ 	c.chain = append(c.chain, a.Name())
+ 	c.pdChain = append(c.pdChain, a.ProxyInfo().ProviderName)
+@@ -361,7 +371,10 @@ func NewPacketConn(pc net.PacketConn, a ProxyAdapter) C.PacketConn {
+ 	default:
+ 		epc = N.NewDeadlineEnhancePacketConn(epc) // most conn from outbound can't handle readDeadline correctly
+ 	}
+-	cpc := &packetConn{epc, nil, nil, a.Name(), utils.NewUUIDV4().String(), a.Addr(), a.ResolveUDP}
++	cpc := &packetConn{
++		EnhancePacketConn: epc, adapterName: a.Name(), connID: utils.NewUUIDV4().String(),
++		adapterAddr: a.Addr(), resolveUDP: a.ResolveUDP, routeAdapter: a,
++	}
+ 	cpc.AppendToChains(a)
+ 	return cpc
+ }
+diff --git a/tunnel/tunnel.go b/tunnel/tunnel.go
+index 86dbc14..342f6f7 100644
+--- a/tunnel/tunnel.go
++++ b/tunnel/tunnel.go
+@@ -77,6 +77,17 @@ var _ C.Tunnel = Tunnel
+ var _ P.Tunnel = Tunnel
+ var _ proxydialer.Tunnel = Tunnel
+ 
++// ObserveRoute can be installed during initialization. Its result observes the
++// selected outbound connection, or nil when the dial fails.
++var ObserveRoute func(*C.Metadata) func(C.Connection)
++
++func observeRoute(metadata *C.Metadata) func(C.Connection) {
++	if ObserveRoute != nil {
++		return ObserveRoute(metadata)
++	}
++	return nil
++}
++
+ func (t tunnel) HandleTCPConn(conn net.Conn, metadata *C.Metadata) {
+ 	connCtx := icontext.NewConnContext(conn, metadata)
+ 	handleTCPConn(connCtx)
+@@ -464,6 +475,7 @@ func handleUDPConn(packet C.PacketAdapter) {
+ 			}
+ 
+ 			dialMetadata := metadata.Pure()
++			observe := observeRoute(metadata)
+ 			ctx, cancel := context.WithTimeout(context.Background(), C.DefaultUDPTimeout)
+ 			defer cancel()
+ 			rawPc, err := retry(ctx, func(ctx context.Context) (C.PacketConn, error) {
+@@ -471,6 +483,13 @@ func handleUDPConn(packet C.PacketAdapter) {
+ 			}, func(err error) {
+ 				logMetadataErr(metadata, rule, proxy, err)
+ 			})
++			if observe != nil {
++				if err != nil {
++					observe(nil)
++				} else {
++					observe(rawPc)
++				}
++			}
+ 			if err != nil {
+ 				return nil, nil, err
+ 			}
+@@ -570,6 +589,7 @@ func handleTCPConn(connCtx C.ConnContext) {
+ 
+ 	var peekBytes []byte
+ 	var peekLen int
++	observe := observeRoute(metadata)
+ 
+ 	ctx, cancel := context.WithTimeout(context.Background(), C.DefaultTCPTimeout)
+ 	defer cancel()
+@@ -607,6 +627,13 @@ func handleTCPConn(connCtx C.ConnContext) {
+ 	}, func(err error) {
+ 		logMetadataErr(metadata, rule, proxy, err)
+ 	})
++	if observe != nil {
++		if err != nil {
++			observe(nil)
++		} else {
++			observe(remoteConn)
++		}
++	}
+ 	if err != nil {
+ 		return
+ 	}
