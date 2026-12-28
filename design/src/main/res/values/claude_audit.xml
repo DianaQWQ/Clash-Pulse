@@ -1,32 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="claude_audit">Claude connection check</string>
-    <string name="claude_audit_start">Start check and open Claude</string>
-    <string name="claude_audit_vpn_settings">Android VPN settings</string>
-    <string name="claude_audit_ready">Send a new message in Claude, then come back to see the result.</string>
-    <string name="claude_audit_running">Checking • %1$d seconds left</string>
-    <string name="claude_audit_finished">Check complete</string>
-    <string name="claude_audit_uninstalled">Install the official Claude app in this Android profile.</string>
-    <string name="claude_audit_android_version">This check requires Android 10 or later.</string>
-    <string name="claude_audit_no_vpn">Start Clash with Route system traffic enabled.</string>
-    <string name="claude_audit_excluded">Include Claude in Clash VPN access control.</string>
-    <string name="claude_audit_system_proxy">Turn off System Proxy in Clash network settings, then restart the VPN to check Claude.</string>
-    <string name="claude_audit_unavailable">Could not read the check. Open this screen again to retry.</string>
-    <string name="claude_audit_cannot_open">Could not open the requested screen.</string>
-    <string name="claude_audit_lockdown_on">Android VPN protection is on. Clash can still use DIRECT rules.</string>
-    <string name="claude_audit_lockdown_off">Android VPN protection is off. In system settings, enable Always-on VPN and Block connections without VPN.</string>
-    <string name="claude_audit_lockdown_unknown">Android VPN protection status is unavailable.</string>
-    <string name="claude_audit_bypass_on">Clash allows apps to bypass the VPN. Disable this option in Clash network settings.</string>
-    <string name="claude_audit_detected_direct">Direct connection detected</string>
-    <string name="claude_audit_detected_proxy">Proxy connection observed</string>
-    <string name="claude_audit_unresolved">No successful proxy or direct connection identified</string>
-    <string name="claude_audit_waiting">Waiting for a new Claude connection</string>
-    <string name="claude_audit_no_traffic">No new Claude connection captured</string>
-    <string name="claude_audit_counts">Proxy %1$d · Direct %2$d · Blocked %3$d · Failed %4$d · Unknown %5$d</string>
-    <string name="claude_audit_scope">Shows new connections Clash can attribute to Claude during the check. Entries show the node and its configured address. Existing connections and traffic outside the VPN are outside this check.</string>
-    <string name="claude_audit_direct">Direct</string>
-    <string name="claude_audit_proxy">Proxy</string>
-    <string name="claude_audit_blocked">Blocked</string>
-    <string name="claude_audit_failed">Failed</string>
-    <string name="claude_audit_unknown">Unknown</string>
+    <string name="claude_audit">App connections</string>
+    <string name="network_doctor">Network diagnostics</string>
 </resources>

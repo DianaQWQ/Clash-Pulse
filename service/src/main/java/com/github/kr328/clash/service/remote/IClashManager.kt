@@ -6,7 +6,8 @@ import com.github.kr328.kaidl.BinderInterface
 
 @BinderInterface
 interface IClashManager {
-    fun readClaudeAudit(start: Boolean): String
+    fun audit(action: String, packages: String): String
+    suspend fun diagnose(group: String, host: String): String
     fun queryTunnelState(): TunnelState
     suspend fun probe(group: String, exitIp: Boolean): String
     fun queryTrafficNow(): Long

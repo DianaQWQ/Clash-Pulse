@@ -1,32 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="claude_audit">Claude 出口检查</string>
-    <string name="claude_audit_start">开始检查并打开 Claude</string>
-    <string name="claude_audit_vpn_settings">打开 Android VPN 设置</string>
-    <string name="claude_audit_ready">在 Claude 里发一条新消息，再回来看结果。</string>
-    <string name="claude_audit_running">正在检查，剩余 %1$d 秒</string>
-    <string name="claude_audit_finished">检查结束</string>
-    <string name="claude_audit_uninstalled">请在当前 Android 用户或工作资料中安装官方 Claude App。</string>
-    <string name="claude_audit_android_version">出口检查需要 Android 10 或更新版本。</string>
-    <string name="claude_audit_no_vpn">请开启「自动路由系统流量」并启动 Clash。</string>
-    <string name="claude_audit_excluded">请在 Clash 的访问控制中允许 Claude 使用 VPN。</string>
-    <string name="claude_audit_system_proxy">请在 Clash 的网络设置里关闭「系统代理」，重新启动 VPN 后再检查。</string>
-    <string name="claude_audit_unavailable">暂时无法读取检查结果，请重新打开此页面。</string>
-    <string name="claude_audit_cannot_open">无法打开对应页面。</string>
-    <string name="claude_audit_lockdown_on">系统已阻止绕开 VPN 的连接。Clash 的 DIRECT 规则仍可直连。</string>
-    <string name="claude_audit_lockdown_off">系统防绕过未开启。可在系统里开启「始终开启 VPN」和「阻止不使用 VPN 的连接」。</string>
-    <string name="claude_audit_lockdown_unknown">目前无法读取系统的 VPN 防绕过状态。</string>
-    <string name="claude_audit_bypass_on">Clash 已开启「允许应用绕过」，可在 Clash 的网络设置中关闭。</string>
-    <string name="claude_audit_detected_direct">发现 Claude 直连</string>
-    <string name="claude_audit_detected_proxy">捕捉到 Claude 走代理</string>
-    <string name="claude_audit_unresolved">暂无成功的代理或直连记录</string>
-    <string name="claude_audit_waiting">等待 Claude 建立新连接</string>
-    <string name="claude_audit_no_traffic">未捕捉到 Claude 的新连接</string>
-    <string name="claude_audit_counts">代理 %1$d · 直连 %2$d · 拦截 %3$d · 失败 %4$d · 未知 %5$d</string>
-    <string name="claude_audit_scope">显示 Clash 在检查期间识别到的 Claude 新连接，包括命中的节点和配置中的节点地址。已有连接和绕开 VPN 的流量不在检查范围内。</string>
-    <string name="claude_audit_direct">直连</string>
-    <string name="claude_audit_proxy">代理</string>
-    <string name="claude_audit_blocked">已拦截</string>
-    <string name="claude_audit_failed">连接失败</string>
-    <string name="claude_audit_unknown">出口未知</string>
+    <string name="claude_audit">应用连接检查</string>
+    <string name="network_doctor">智能网络诊断</string>
 </resources>

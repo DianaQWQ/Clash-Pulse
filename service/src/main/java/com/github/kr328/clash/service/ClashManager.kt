@@ -19,40 +19,52 @@ import org.json.JSONObject
 
 class ClashManager(private val context: Context) : IClashManager,
     CoroutineScope by CoroutineScope(Dispatchers.IO) {
-    private companion object {
-        const val CLAUDE_PACKAGE = "com.anthropic.claude"
-    }
-
     private val store = ServiceStore(context)
     private var logReceiver: ReceiveChannel<LogMessage>? = null
 
-    override fun readClaudeAudit(start: Boolean): String {
-        val vpn = TunService.auditVpn
-        val uid = try {
-            context.packageManager.getApplicationInfo(CLAUDE_PACKAGE, 0).uid
-        } catch (_: PackageManager.NameNotFoundException) {
-            -1
-        }
-        val included = when (store.accessControlMode) {
-            AccessControlMode.AcceptAll -> true
-            AccessControlMode.AcceptSelected -> CLAUDE_PACKAGE in store.accessControlPackages
-            AccessControlMode.DenySelected -> CLAUDE_PACKAGE !in store.accessControlPackages
-        }
-        val supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-        val systemProxy = store.systemProxy
-        val startUid = if (start && vpn != null && included && supported && !systemProxy) uid else -1
-        return JSONObject(Clash.readClaudeAudit(startUid)).apply {
-            put("checkStarted", startUid >= 0)
-            put("vpn", vpn != null)
-            put("installed", uid >= 0)
-            put("included", included)
-            put("supported", supported)
-            put("systemProxy", systemProxy)
-            put("allowBypass", store.allowBypass)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && vpn != null) {
-                put("alwaysOn", vpn.isAlwaysOn)
-                put("lockdown", vpn.isLockdownEnabled)
+    override suspend fun diagnose(group: String, host: String) = withContext(Dispatchers.IO) {
+        Clash.diagnose(group,host)
+    }
+
+    @Synchronized
+    override fun audit(action: String, packages: String): String {
+        val vpn=TunService.auditVpn
+        val supported=Build.VERSION.SDK_INT>=29
+        val allowed=supported && vpn!=null && !store.systemProxy
+        val items=JSONObject()
+        val ids=mutableSetOf<Int>()
+        val targets=packages.split(',').filter { it.isNotBlank() }.distinct().take(8)
+        for(pkg in targets){
+            val uid=try { context.packageManager.getApplicationInfo(pkg,0).uid }
+                catch (_:PackageManager.NameNotFoundException){ -1 }
+            val included=when(store.accessControlMode){
+                AccessControlMode.AcceptAll -> true
+                AccessControlMode.AcceptSelected -> pkg in store.accessControlPackages
+                AccessControlMode.DenySelected -> pkg !in store.accessControlPackages
             }
+            val shared=uid>=0 && (context.packageManager.getPackagesForUid(uid)?.size ?: 0)>1
+            if(uid>=0 && included && !shared && allowed) ids.add(uid)
+            items.put(pkg,JSONObject().put("uid",uid).put("shared",shared).put("included",included))
+        }
+        val command=when{
+            action=="clear" -> "clear"
+            action=="stop" || !allowed -> "stop"
+            action=="start" && ids.isNotEmpty() -> "start"
+            else -> "read"
+        }
+        val results=JSONObject(Clash.audit(command,org.json.JSONArray(ids).toString()))
+        for(pkg in targets){
+            val item=items.getJSONObject(pkg)
+            item.put("stats",results.optJSONObject(item.getInt("uid").toString()))
+        }
+        return JSONObject().apply {
+            put("apps",items)
+            put("started",command=="start")
+            put("vpn",vpn!=null)
+            put("supported",supported)
+            put("systemProxy",store.systemProxy)
+            put("allowBypass",store.allowBypass)
+            if(Build.VERSION.SDK_INT>=29 && vpn!=null) put("lockdown",vpn.isLockdownEnabled)
         }.toString()
     }
 

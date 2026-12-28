@@ -74,6 +74,7 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
         } finally {
             withContext(NonCancellable) {
                 auditVpn = null
+                com.github.kr328.clash.core.Clash.audit("clear","[]")
                 tun.close()
 
                 stopSelf()

@@ -8,7 +8,7 @@
 
 一般的 64 位 Android 手机选 arm64-v8a。架构不确定时选 universal。首次使用请导入自己的合法配置，选中配置后点击首页状态卡启动。安装更新可能中断 VPN，建议先备份重要配置。请勿把订阅、节点凭据或含敏感信息的日志提交到公开仓库。
 
-2.1.0 沿用本分支早期 Claude Check 的包名 com.github.metacubex.clash.claudecheck.meta 和发布证书。旧版的版本名称为 2.11.37-claudecheck.2.Meta。Android 依据递增的 versionCode 识别升级，本版为 211039。签名不一致的其他版本无法直接覆盖。
+2.2.0 沿用本分支早期 Claude Check 的包名 com.github.metacubex.clash.claudecheck.meta 和发布证书。旧版的版本名称为 2.11.37-claudecheck.2.Meta。Android 依据递增的 versionCode 识别升级，本版为 211040。签名不一致的其他版本无法直接覆盖。
 发布证书 SHA-256 为 c98cba4685f73ad9ba650e86f8889f0c0fa1174caaaf6fb3bebde5bc8b5314c6。
 
 ## 首页
@@ -18,7 +18,8 @@
 * 打开网络质量后，约每 5 秒经所选组向 www.gstatic.com/generate_204 发起一次 HTTPS 请求，超时为 6 秒。没有策略组时明确使用 DIRECT。点按三个指标切换曲线，窗口最多 12 次。离开首页或返回实时网速时停止安排新请求。
 * 延迟从开始请求计至获得 204 响应头，包含连接和 TLS 时间。抖动曲线显示相邻成功样本耗时差的绝对值，摘要取均值。失败率是窗口内请求失败的占比，曲线按当前窗口逐点累计。失败可能来自目标站不可达、返回码错误或超时，不能直接解释为丢包。
 * 检测出口需确认，向 ipwho.is 查询此策略本次请求的 IP、国家、地区、ISP 和 ASN。位置是第三方估算，自动策略可能改变路由。无法确认其他应用或所有连接的出口。
-* 保留 Claude 出口检查。此功能需要 Android 10 及以上、启用 VPN 并关闭系统代理，只统计检测期间归属于目标 UID 的新 TUN 连接。
+* 应用连接检查需要 Android 10 及以上、启用 VPN 并关闭系统代理。选择最多 8 个已安装的应用，点击开始后在 90 秒内分别发起新请求，返回查看代理、直连、拦截、失败、未知计数及最近 12 条详情。可按应用名和包名搜索。单选时会尝试自动打开应用。旧连接、绕过 VPN 的流量、共享 UID 和不可归属的连接无法独立核对。
+* 智能网络诊断检查运行状态、内核 DNS、策略组基准和目标站响应。可选 Claude、ChatGPT、Gemini、GitHub 和 Google 基准站。选择目标后点击开始诊断，核对建议和下方的应用规则记录。主动测试走所选策略，规则记录来自应用连接检查的实际新连接。不同时间的两者可能使用不同节点。HTTP 返回不能确认账号或模型可用。
 
 ## 更新与隐私
 
@@ -43,7 +44,7 @@ Gradle 会在本地子模块应用 core/claude-route-mihomo.patch，并下载规
 发布前同步递增 versionCode 与版本名称，将五个签名 APK 按 Clash-Pulse-版本-架构.apk 命名放在同一目录。使用 JDK 21 在本地生成更新清单，参数应与本次 APK 一致。
 
 ```sh
-java tools/SignRelease.java dist 2.1.0 211039 notes.txt
+java tools/SignRelease.java dist 2.2.0 211040 notes.txt
 ```
 
 校验后将五个 APK 与 pulse.json 一并发布到 v版本 的稳定 Release。请勿公开密钥、签名配置或本地构建缓存。

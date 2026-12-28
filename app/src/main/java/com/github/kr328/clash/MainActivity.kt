@@ -68,6 +68,8 @@ class MainActivity : BaseActivity<MainDesign>() {
                             startActivity(ProfilesActivity::class.intent)
                         MainDesign.Request.OpenProviders ->
                             startActivity(ProvidersActivity::class.intent)
+                        MainDesign.Request.OpenDoctor ->
+                            startActivity(ClaudeAuditActivity::class.intent.putExtra("doctor",true))
                         MainDesign.Request.OpenClaudeAudit ->
                             startActivity(ClaudeAuditActivity::class.intent)
                         MainDesign.Request.OpenLogs -> {

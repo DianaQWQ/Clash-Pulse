@@ -14,7 +14,8 @@ object Bridge {
     external fun nativeForceGc()
     external fun nativeSuspend(suspend: Boolean)
     external fun nativeQueryTunnelState(): String
-    external fun nativeReadClaudeAudit(uid: Int): String
+    external fun nativeReadClaudeAudit(action: String, ids: String): String
+    external fun nativeDoctor(group: String, host: String): String
     external fun nativePulseProbe(group: String, exitIp: Boolean): String
     external fun nativeQueryTrafficNow(): Long
     external fun nativeQueryTrafficTotal(): Long

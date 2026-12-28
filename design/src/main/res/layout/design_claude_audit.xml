@@ -19,79 +19,12 @@
             <include layout="@layout/common_activity_bar" />
         </com.github.kr328.clash.design.view.ActivityBarLayout>
 
-        <ScrollView
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipToPadding="false"
-            android:paddingBottom="@{surface.insets.bottom}">
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="20dp">
-
-                <TextView
-                    android:id="@+id/audit_status"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textAppearance="?attr/textAppearanceSubtitle1" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/start_check"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:enabled="false"
-                    android:text="@string/claude_audit_start" />
-
-                <TextView
-                    android:id="@+id/audit_summary"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:accessibilityLiveRegion="polite"
-                    android:textAppearance="?attr/textAppearanceHeadline6"
-                    android:visibility="gone" />
-
-                <TextView
-                    android:id="@+id/audit_counts"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:textAppearance="?attr/textAppearanceBody2"
-                    android:visibility="gone" />
-
-                <TextView
-                    android:id="@+id/audit_protection"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:textAppearance="?attr/textAppearanceBody2" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/vpn_settings"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/claude_audit_vpn_settings" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:text="@string/claude_audit_scope"
-                    android:textAppearance="?attr/textAppearanceBody2" />
-
-                <TextView
-                    android:id="@+id/audit_routes"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:textAppearance="?attr/textAppearanceBody2"
-                    android:textIsSelectable="true"
-                    android:visibility="gone" />
-
-            </LinearLayout>
+        <ScrollView android:id="@+id/scroll"
+            android:layout_width="match_parent" android:layout_height="match_parent"
+            android:clipToPadding="false" android:paddingBottom="@{surface.insets.bottom}">
+            <LinearLayout android:id="@+id/content_panel"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:padding="16dp" />
         </ScrollView>
     </LinearLayout>
 </layout>

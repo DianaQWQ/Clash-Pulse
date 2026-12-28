@@ -8,6 +8,16 @@ import (
 	C "github.com/metacubex/mihomo/constant"
 )
 
+func ReadClaudeAudit(uid int) ClaudeAuditReport {
+	if uid < 0 {
+		return Audit("read", "")["1234"]
+	}
+	return Audit("start", "[1234]")["1234"]
+}
+func Observe(m *C.Metadata, q func(net.Addr, net.Addr) int) func(C.Connection) {
+	return ObserveRule(m, q, nil)
+}
+
 func TestClaudeAuditOnlyAcceptsTheTargetTunUID(t *testing.T) {
 	ReadClaudeAudit(1234)
 	flow := C.Metadata{
@@ -96,9 +106,9 @@ func TestClaudeRouteReportsActualSelectedAdapter(t *testing.T) {
 }
 
 func TestClaudeAuditStartsWithAnEmptyBoundedWindow(t *testing.T) {
-	claudeAudit.Lock()
-	claudeAudit.session = nil
-	claudeAudit.Unlock()
+	audit.Lock()
+	audit.current = nil
+	audit.Unlock()
 	if report := ReadClaudeAudit(-1); report.Started {
 		t.Fatalf("reading opened a check: %+v", report)
 	}
@@ -106,17 +116,35 @@ func TestClaudeAuditStartsWithAnEmptyBoundedWindow(t *testing.T) {
 	if !report.Started || report.Seconds != int(claudeAuditDuration/time.Second) {
 		t.Fatalf("unexpected start: %+v", report)
 	}
-	claudeAudit.Lock()
+	audit.Lock()
 	for i := 0; i < claudeAuditHistory+2; i++ {
-		claudeAudit.session.report.add(claudeRoute{Kind: "direct"})
+		audit.current.reports[1234].add(claudeRoute{Kind: "direct"})
 	}
-	claudeAudit.session.deadline = time.Now().Add(-time.Second)
-	claudeAudit.Unlock()
+	audit.current.deadline = time.Now().Add(-time.Second)
+	audit.Unlock()
 	report = ReadClaudeAudit(-1)
 	if report.Seconds != 0 || report.Direct != claudeAuditHistory+2 || len(report.Routes) != claudeAuditHistory {
 		t.Fatalf("incorrect totals or history after expiration: %+v", report)
 	}
 	if report = ReadClaudeAudit(1234); report.Direct != 0 || len(report.Routes) != 0 {
 		t.Fatalf("new check retained old traffic: %+v", report)
+	}
+}
+
+func TestIndependentAudit(t *testing.T) {
+	Audit("start", "[1234,5678]")
+	flow := C.Metadata{Type: C.TUN, NetWork: C.TCP, Host: "example.org", DstPort: 443, RawSrcAddr: &net.TCPAddr{}, RawDstAddr: &net.TCPAddr{}}
+	end := Observe(&flow, func(net.Addr, net.Addr) int { return 5678 })
+	end(nil)
+	r := Audit("stop", "")
+	if r["5678"].Failed != 1 || r["1234"].Failed != 0 || r["5678"].Seconds != 0 {
+		t.Fatal(r)
+	}
+	end(nil)
+	if Audit("read", "")["5678"].Failed != 1 {
+		t.Fatal("accepted after stop")
+	}
+	if len(Audit("clear", "")) != 0 || len(Audit("start", "[1,2,3,4,5,6,7,8,9]")) != 0 {
+		t.Fatal("bad limit or reset")
 	}
 }

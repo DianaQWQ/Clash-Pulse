@@ -21,8 +21,8 @@ import (
 var errBlocked = errors.New("blocked")
 
 func init() {
-	tunnel.ObserveRoute = func(metadata *constant.Metadata) func(constant.Connection) {
-		return routeaudit.Observe(metadata, app.QuerySocketUid)
+	tunnel.ObserveRoute = func(metadata *constant.Metadata, rule constant.Rule) func(constant.Connection) {
+		return routeaudit.ObserveRule(metadata, app.QuerySocketUid, rule)
 	}
 }
 

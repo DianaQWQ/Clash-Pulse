@@ -20,6 +20,7 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
         OpenProfiles,
         OpenProviders,
         OpenClaudeAudit,
+        OpenDoctor,
         OpenLogs,
         OpenSettings,
         OpenHelp,

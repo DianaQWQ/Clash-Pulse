@@ -58,8 +58,18 @@ Java_com_github_kr328_clash_core_bridge_Bridge_nativeQueryTunnelState(JNIEnv *en
 
 JNIEXPORT jstring JNICALL
 Java_com_github_kr328_clash_core_bridge_Bridge_nativeReadClaudeAudit(JNIEnv *env, jobject thiz,
-                                                                     jint uid) {
-    scoped_string response = readClaudeAudit(uid);
+                                                                     jstring action, jstring ids) {
+    scoped_string a=get_string(action);
+    scoped_string b=get_string(ids);
+    scoped_string response=readClaudeAudit(a,b);
+    return new_string(response);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeDoctor(JNIEnv *env, jobject thiz, jstring group, jstring host) {
+    scoped_string a=get_string(group);
+    scoped_string b=get_string(host);
+    scoped_string response=pulseDoctor(a,b);
     return new_string(response);
 }
 

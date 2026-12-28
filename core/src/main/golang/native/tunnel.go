@@ -13,12 +13,17 @@ import (
 
 //export pulseProbe
 func pulseProbe(group C.c_string, exit C.int) *C.char {
-    return marshalJson(tunnel.Probe(C.GoString(group), exit != 0))
+	return marshalJson(tunnel.Probe(C.GoString(group), exit != 0))
 }
 
 //export readClaudeAudit
-func readClaudeAudit(uid C.int) *C.char {
-	return marshalJson(routeaudit.ReadClaudeAudit(int(uid)))
+func readClaudeAudit(action, ids C.c_string) *C.char {
+	return marshalJson(routeaudit.Audit(C.GoString(action), C.GoString(ids)))
+}
+
+//export pulseDoctor
+func pulseDoctor(group, host C.c_string) *C.char {
+	return marshalJson(tunnel.Diagnose(C.GoString(group), C.GoString(host)))
 }
 
 //export queryTunnelState

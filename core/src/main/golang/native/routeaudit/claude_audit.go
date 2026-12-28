@@ -1,8 +1,10 @@
 package routeaudit
 
 import (
+	"encoding/json"
 	"net"
 	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -13,6 +15,8 @@ const claudeAuditDuration = 90 * time.Second
 const claudeAuditHistory = 12
 
 type claudeRoute struct {
+	Rule     string `json:"rule,omitempty"`
+	At       int64  `json:"at"`
 	Kind     string `json:"kind"`
 	Target   string `json:"target"`
 	Network  string `json:"network"`
@@ -31,61 +35,87 @@ type ClaudeAuditReport struct {
 	Routes  []claudeRoute `json:"routes"`
 }
 
-type claudeAuditSession struct {
-	uid      int
+type session struct {
 	deadline time.Time
-	report   ClaudeAuditReport
+	reports  map[int]*ClaudeAuditReport
 }
 
-var claudeAudit struct {
+var audit struct {
 	sync.Mutex
-	session *claudeAuditSession
+	current *session
 }
 
-// A nonnegative UID starts a new check. A negative UID reads the current check.
-func ReadClaudeAudit(uid int) ClaudeAuditReport {
-	claudeAudit.Lock()
-	defer claudeAudit.Unlock()
-
+// Read never starts a session. A new selection replaces all previous UIDs.
+func Audit(action string, encoded string) map[string]ClaudeAuditReport {
+	audit.Lock()
+	defer audit.Unlock()
 	now := time.Now()
-	if uid >= 0 {
-		claudeAudit.session = &claudeAuditSession{
-			uid: uid, deadline: now.Add(claudeAuditDuration),
-			report: ClaudeAuditReport{Started: true},
+	switch action {
+	case "clear":
+		audit.current = nil
+	case "stop":
+		if audit.current != nil {
+			audit.current.deadline = now
+		}
+	case "start":
+		var ids []int
+		audit.current = nil
+		if json.Unmarshal([]byte(encoded), &ids) == nil && len(ids) > 0 && len(ids) <= 8 {
+			s := &session{now.Add(claudeAuditDuration), make(map[int]*ClaudeAuditReport)}
+			for _, uid := range ids {
+				if uid < 0 {
+					return nil
+				}
+				s.reports[uid] = &ClaudeAuditReport{Started: true}
+			}
+			audit.current = s
 		}
 	}
-	session := claudeAudit.session
-	if session == nil {
-		return ClaudeAuditReport{}
+	out := make(map[string]ClaudeAuditReport)
+	if s := audit.current; s != nil {
+		for uid, report := range s.reports {
+			copy := *report
+			if remaining := s.deadline.Sub(now); remaining > 0 {
+				copy.Seconds = int((remaining + time.Second - 1) / time.Second)
+			}
+			copy.Routes = slices.Clone(report.Routes)
+			out[strconv.Itoa(uid)] = copy
+		}
 	}
-	report := session.report
-	if remaining := session.deadline.Sub(now); remaining > 0 {
-		report.Seconds = int((remaining + time.Second - 1) / time.Second)
-	}
-	report.Routes = slices.Clone(report.Routes)
-	return report
+	return out
 }
 
-func Observe(metadata *C.Metadata, queryUID func(net.Addr, net.Addr) int) func(C.Connection) {
+func ObserveRule(metadata *C.Metadata, queryUID func(net.Addr, net.Addr) int, rule C.Rule) func(C.Connection) {
 	if metadata.Type != C.TUN || metadata.RawSrcAddr == nil || metadata.RawDstAddr == nil {
 		return nil
 	}
-	claudeAudit.Lock()
-	session := claudeAudit.session
-	active := session != nil && time.Now().Before(session.deadline)
-	claudeAudit.Unlock()
-	if !active || queryUID(metadata.RawSrcAddr, metadata.RawDstAddr) != session.uid {
+	audit.Lock()
+	s := audit.current
+	active := s != nil && time.Now().Before(s.deadline)
+	audit.Unlock()
+	if !active {
 		return nil
 	}
-
+	report := s.reports[queryUID(metadata.RawSrcAddr, metadata.RawDstAddr)]
+	if report == nil {
+		return nil
+	}
 	target, network := metadata.RemoteAddress(), metadata.NetWork.String()
+	label := ""
+	if rule != nil {
+		label = rule.RuleType().String()
+		if value := rule.Payload(); value != "" && len(value) <= 160 {
+			label += "(" + value + ")"
+		}
+		label += " → " + rule.Adapter()
+	}
 	return func(conn C.Connection) {
-		route := classifyClaudeRoute(conn)
-		route.Target, route.Network = target, network
-		claudeAudit.Lock()
-		defer claudeAudit.Unlock()
-		if claudeAudit.session == session && time.Now().Before(session.deadline) {
-			session.report.add(route)
+		r := classifyClaudeRoute(conn)
+		r.Target, r.Network, r.Rule, r.At = target, network, label, time.Now().UnixMilli()
+		audit.Lock()
+		defer audit.Unlock()
+		if s == audit.current && time.Now().Before(s.deadline) {
+			report.add(r)
 		}
 	}
 }
