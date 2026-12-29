@@ -29,6 +29,8 @@ class ProxyPageFactory(private val config: ProxyViewConfig) {
             )
         }
 
+        val margin = (8 * root.resources.displayMetrics.density).toInt()
+        root.setPadding(margin, margin, margin, 0)
         root.addView(recyclerView)
 
         recyclerView.apply {

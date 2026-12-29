@@ -22,6 +22,7 @@
             android:layout_height="@dimen/item_tailing_component_size"
             android:layout_alignParentEnd="true"
             android:layout_centerVertical="true"
+            android:stateListAnimator="?attr/pulseTapMotion"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:clickable="true"
             android:contentDescription="@string/delete"

@@ -68,7 +68,7 @@ class ProxyViewState(
 
         controls = if (selected) config.selectedControl else config.unselectedControl
 
-        if (snap) {
+        if (snap || (android.os.Build.VERSION.SDK_INT >= 26 && !android.animation.ValueAnimator.areAnimatorsEnabled())) {
             background = if (selected) config.selectedBackground else config.unselectedBackground
         } else {
             val target = if (selected) config.selectedBackground else config.unselectedBackground

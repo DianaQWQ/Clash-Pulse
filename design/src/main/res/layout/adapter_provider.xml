@@ -19,7 +19,7 @@
         <import type="android.view.View" />
     </data>
 
-    <RelativeLayout
+    <RelativeLayout style="@style/PulseRow"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:minHeight="@dimen/item_min_height"
@@ -72,6 +72,7 @@
             android:layout_height="wrap_content"
             android:layout_alignParentEnd="true"
             android:layout_centerVertical="true"
+            android:stateListAnimator="?attr/pulseTapMotion"
             android:background="?attr/selectableItemBackground"
             android:clickable="@{!state.updating}"
             android:focusable="@{!state.updating}"

@@ -2,7 +2,7 @@ package com.github.kr328.clash
 
 import android.content.Intent
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
+import com.github.kr328.clash.design.PulseGlass
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
@@ -50,10 +50,8 @@ class ClaudeAuditActivity : BaseActivity<ClaudeAuditDesign>() {
         LinearLayout(this@ClaudeAuditActivity).also { box->
             box.orientation=if(horizontal) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
             if(card){
-                box.background=GradientDrawable().apply{
-                    cornerRadius=dp(19).toFloat()
-                    setColor(Color.parseColor(if(dark)"#212B36" else "#EDF3FB"))
-                }
+                box.setBackgroundResource(DR.drawable.pulse_surface)
+                box.elevation=dp(2).toFloat()
                 box.setPadding(dp(15),dp(10),dp(15),dp(10))
             }
             addView(box,LinearLayout.LayoutParams(-1,-2).apply{if(card)bottomMargin=dp(12)})
@@ -70,11 +68,12 @@ class ClaudeAuditActivity : BaseActivity<ClaudeAuditDesign>() {
         }
     private fun LinearLayout.button(value:String,primary:Boolean=false,click:()->Unit):TextView {
         val row=orientation==LinearLayout.HORIZONTAL
-        return label(value,15,if(primary)Color.WHITE else blue).apply{
+        return label(value,15,if(primary) Color.WHITE else blue).apply{
             minHeight=dp(46)
             gravity=Gravity.CENTER
-            if(primary)background=GradientDrawable().apply{cornerRadius=dp(23).toFloat();setColor(0xff165BB3.toInt())}
-            layoutParams=LinearLayout.LayoutParams(if(row)0 else -1,-2,if(row)1f else 0f).apply{topMargin=dp(4)}
+            setBackgroundResource(if(primary) DR.drawable.pulse_primary else DR.drawable.pulse_row)
+            PulseGlass.press(this)
+            layoutParams=LinearLayout.LayoutParams(if(row)0 else -1,-2,if(row)1f else 0f).apply{topMargin=dp(6); if(row) { marginStart=dp(3); marginEnd=dp(3) }}
             isFocusable=true
             setOnClickListener{click()}
         }
@@ -299,6 +298,7 @@ class ClaudeAuditActivity : BaseActivity<ClaudeAuditDesign>() {
 
     private fun toggleDiagnostics() {
         val expand = diagnostics.visibility != View.VISIBLE
+        if(expand) PulseGlass.reveal(diagnostics)
         diagnostics.visibility = if (expand) View.VISIBLE else View.GONE
         diagnosticToggle.text = if (expand) "网络诊断  ▴" else "网络诊断  ▾"
         if (expand) {

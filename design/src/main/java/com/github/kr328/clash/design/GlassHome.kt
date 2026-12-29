@@ -76,6 +76,8 @@ class GlassHome(context: Context, attrs: AttributeSet) : LinearLayout(context, a
     init {
         orientation=VERTICAL
         setWillNotDraw(false)
+        (modes + listOf(power, menu, test)).forEach { PulseGlass.feedback(it, true) }
+        listOf(node, audit, status, profile, exit, ipTitle).forEach { PulseGlass.feedback(it) }
         setPadding(dp(13),0,dp(13),0)
         place(row().apply {
             val mark=pill("∿",21).apply { minWidth=dp(34); minHeight=dp(34) }
@@ -133,6 +135,17 @@ class GlassHome(context: Context, attrs: AttributeSet) : LinearLayout(context, a
         place(View(context).apply { minimumHeight=dp(16) })
     }
 
+    private var motion = PulseGlass.motionEnabled()
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        if (hasWindowFocus && motion != PulseGlass.motionEnabled()) {
+            motion = PulseGlass.motionEnabled()
+            (modes + listOf(power, menu, test)).forEach { PulseGlass.press(it, true) }
+            listOf(node, audit, status, profile, exit, ipTitle).forEach { PulseGlass.press(it) }
+        }
+    }
+
     fun select(index:Int) {
         modes.forEachIndexed { i,v ->
             v.isSelected=i==index
@@ -169,19 +182,9 @@ class GlassHome(context: Context, attrs: AttributeSet) : LinearLayout(context, a
         val bmp=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
         val c=Canvas(bmp)
         val p=Paint(Paint.ANTI_ALIAS_FLAG)
-        val a=.574f
-        val b=.819f
-        val span=(w*a+h*b)/2
-        val peach=0xfff7e2db.toInt()
-        val rose=0xfff2dae5.toInt()
-        val violet=0xffe0daf2.toInt()
-        val blush=0xfff6e5ec.toInt()
-        val lilac=0xffdfe1f3.toInt()
-        p.shader=LinearGradient(w/2-a*span,h/2-b*span,w/2+a*span,h/2+b*span,
-            intArrayOf(peach,peach,rose,rose,violet,violet,blush,blush,lilac,lilac,rose,blush,violet,blush),
-            floatArrayOf(0f,.157f,.16f,.286f,.289f,.396f,.399f,.523f,.527f,.641f,.645f,.77f,.774f,1f),Shader.TileMode.CLAMP)
+        p.shader=PulseGlass.ribbons(w,h)
         c.drawPaint(p)
-        p.shader=RadialGradient(0f,0f,w*.94f,0xfffaecdc.toInt(),0x00faecdc,Shader.TileMode.CLAMP)
+        p.shader=PulseGlass.glow(w)
         c.drawPaint(p)
         val source=IntArray(w*h)
         bmp.getPixels(source,0,w,0,0,w,h)
