@@ -33,7 +33,7 @@ func TestPulseSelection(t *testing.T) {
 	if PatchSelector("removed", "DIRECT") || PatchSelector("DIRECT", "Second") {
 		t.Fatal("invalid group was accepted")
 	}
-	if Probe("removed", true)["ms"] != -1 || Probe("removed", false)["ms"] != -1 {
+	if Probe("removed", 1)["ms"] != -1 || Probe("removed", 0)["ms"] != -1 {
 		t.Fatal("unexpected fallback")
 	}
 }

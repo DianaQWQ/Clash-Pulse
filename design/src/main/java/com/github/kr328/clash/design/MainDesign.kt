@@ -29,22 +29,26 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
     override val root: View
         get() = binding.root
 
+    val home get() = binding.home
+
     suspend fun setProfileName(name: String?) {
         withContext(Dispatchers.Main) {
-            binding.profileName = name
+            home.profile.text = (name ?: context.getString(R.string.not_selected)) + "  ›"
         }
     }
 
     suspend fun setClashRunning(running: Boolean) {
         withContext(Dispatchers.Main) {
-            binding.clashRunning = running
-            if(!running) binding.speed.clear()
+            home.status.text = if(running) "已连接" else "未连接"
+            home.power.alpha = if(running) 1f else .64f
+            if(!running) home.total.text="本次连接累计  —"
+            if(!running) home.graph.clear()
         }
     }
 
-    suspend fun pauseGraph() = withContext(Dispatchers.Main) { binding.speed.clear() }
+    suspend fun pauseGraph() = withContext(Dispatchers.Main) { home.graph.clear() }
 
-    suspend fun setTraffic(now: Long) = withContext(Dispatchers.Main) { binding.speed.add(now) }
+    suspend fun setTraffic(now: Long) = withContext(Dispatchers.Main) { home.graph.add(now) }
 
     suspend fun showAbout(versionName: String) {
         withContext(Dispatchers.Main) {
@@ -61,8 +65,10 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
     init {
         binding.self = this
 
-        binding.colorClashStarted = 0xff155aba.toInt()
-        binding.colorClashStopped = 0xff344765.toInt()
+        home.profile.setOnClickListener { request(Request.OpenProfiles) }
+        home.status.setOnClickListener { request(Request.ToggleStatus) }
+        home.power.setOnClickListener { request(Request.ToggleStatus) }
+        home.audit.setOnClickListener { request(Request.OpenClaudeAudit) }
     }
 
     fun request(request: Request) {

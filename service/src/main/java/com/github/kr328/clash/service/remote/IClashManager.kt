@@ -9,7 +9,8 @@ interface IClashManager {
     fun audit(action: String, packages: String): String
     suspend fun diagnose(group: String, host: String): String
     fun queryTunnelState(): TunnelState
-    suspend fun probe(group: String, exitIp: Boolean): String
+    suspend fun probe(group: String, target: Int): String
+    fun queryStartedAt(): Long
     fun queryTrafficNow(): Long
     fun queryTrafficTotal(): Long
     fun queryProxyGroupNames(excludeNotSelectable: Boolean): List<String>

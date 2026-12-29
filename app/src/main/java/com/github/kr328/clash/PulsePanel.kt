@@ -1,6 +1,9 @@
 package com.github.kr328.clash
 
 import android.graphics.*
+import com.github.kr328.clash.core.Clash
+import com.github.kr328.clash.core.model.TunnelState.Mode
+import com.github.kr328.clash.design.store.UiStore
 import android.view.View
 import android.widget.*
 import androidx.appcompat.app.AlertDialog
@@ -13,7 +16,48 @@ import kotlinx.coroutines.*
 import org.json.JSONObject
 
 internal class PulsePanel(private val host: MainActivity, design: MainDesign) {
-    private val homeNode = design.root.findViewById<com.github.kr328.clash.design.view.LargeActionLabel>(R.id.home_node)
+    private val home = design.home
+    private val homeNode = home.node
+    private val checks = HomeChecks(host, home)
+    private val modes = listOf(Mode.Rule, Mode.Global, Mode.Direct)
+    private var mode: Mode? = null
+    private var started = 0L
+    private var switching: Job? = null
+    private val key get() = if(mode == Mode.Direct || group.isEmpty()) "DIRECT" else group
+
+    fun updateTime() {
+        val seconds = (android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0)/1000
+        val time = if(!active || started == 0L) "本次运行   —" else
+            "本次运行   %02d:%02d:%02d".format(seconds/3600,seconds/60%60,seconds%60)
+        if (home.runtime.text != time) home.runtime.text = time
+    }
+
+    private fun changeMode(next: Mode) {
+        if(!active || mode == next || switching?.isActive == true) return
+        switching = host.launch {
+            stop()
+            val epoch = generation
+            home.modes.forEach { it.isEnabled = false }
+            val changed = runCatching {
+                withClash {
+                    val slot = Clash.OverrideSlot.Session
+                    val settings = queryOverride(slot)
+                    settings.mode = next
+                    patchOverride(slot, settings)
+                }
+                withTimeoutOrNull(5000) {
+                    while(withClash { queryTunnelState().mode } != next) delay(150)
+                    true
+                } == true
+            }.getOrDefault(false)
+            ensureActive()
+            if(epoch == generation) {
+                refresh(active,currentProfile)
+                if(!changed && mode != next) toast("切换未生效，已重新读取代理模式")
+            }
+        }
+    }
+
     private val prefs = host.getSharedPreferences("pulse", 0)
     private val density = host.resources.displayMetrics.density
     private val dark = Color.red(host.resolveThemedColor(com.google.android.material.R.attr.colorSurface)) < 128
@@ -30,7 +74,6 @@ internal class PulsePanel(private val host: MainActivity, design: MainDesign) {
     private var names=listOf<String>()
     private var group=""
     private var node=""
-    private var automatic = false
     private var nextNodeRead = 0L
     private var currentProfile=""
     private var generation=0
@@ -39,6 +82,7 @@ internal class PulsePanel(private val host: MainActivity, design: MainDesign) {
     private var active=false
     private fun toast(s:String) = Toast.makeText(host,s,Toast.LENGTH_LONG).show()
     init {
+        home.modes.forEachIndexed { i, button -> button.setOnClickListener { changeMode(modes[i]) } }
         homeNode.setOnClickListener { chooseNode() }
         tools.addView(quality, -1, (230 * density).toInt())
         tools.addView(Button(host).apply { text = "检测出口"; setOnClickListener { exit() } })
@@ -63,6 +107,7 @@ internal class PulsePanel(private val host: MainActivity, design: MainDesign) {
     }
 
     fun stop() {
+        checks.stop()
         generation++
         toolsDialog?.dismiss()
         stopSamples()
@@ -82,23 +127,31 @@ internal class PulsePanel(private val host: MainActivity, design: MainDesign) {
         val state = if (enabled) withClash {
             queryTunnelState().mode to queryProxyGroupNames(false)
         } else null
+        mode=state?.first
+        home.select(modes.indexOf(mode))
+        home.modes.forEach { it.isEnabled=enabled; it.alpha=if(enabled) 1f else .55f }
+        started=if(enabled) withClash { queryStartedAt() } else 0L
+        updateTime()
+        val prefix=if(UiStore(host).enableVpn) "VPN" else "代理"
+        home.status.text=prefix + if(enabled) " 已连接" else " 未连接"
         names = state?.second.orEmpty()
-        group = prefs.getString("group:$profile", null)?.takeIf { it in names }
+        group = if(mode == Mode.Global && "GLOBAL" in names) "GLOBAL" else prefs.getString("group:$profile", null)?.takeIf { it in names }
             ?: defaultGroup()
         homeNode.isEnabled = enabled && group.isNotEmpty()
         val selectedGroup = group.takeIf { it.isNotEmpty() }?.let { name ->
             withClash { queryProxyGroup(name, ProxySort.Default) }
         }
         node = selectedGroup?.now.orEmpty()
-        automatic = selectedGroup != null && selectedGroup.type !in listOf("Selector", "Unknown")
         nextNodeRead = 0L
-        homeNode.subtext = when {
+        homeNode.text = when {
             !enabled -> host.getString(R.string.home_node_stopped)
             state?.first == com.github.kr328.clash.core.model.TunnelState.Mode.Direct -> host.getString(R.string.home_direct)
             group.isEmpty() -> host.getString(R.string.home_no_group)
             node.isEmpty() -> group
-            else -> "$node · $group"
+            else -> "$node  ›"
         }
+        home.route.text=if(enabled) "$key · HTTPS 延迟 · 每 10 秒更新" else "连接后自动测量 HTTPS 延迟"
+        checks.start(if(enabled) key else "")
     }
 
     private suspend fun defaultGroup(): String {
@@ -108,18 +161,20 @@ internal class PulsePanel(private val host: MainActivity, design: MainDesign) {
 
     suspend fun refreshAutomaticNode() {
         val now = android.os.SystemClock.elapsedRealtime()
-        if (!active || !automatic || now < nextNodeRead) return
+        if (!active || group.isEmpty() || now < nextNodeRead) return
         nextNodeRead = now + 5_000
         val key = group
         val snapshot = generation
         val current = withClash { queryProxyGroup(key, ProxySort.Default).now }
         if (snapshot == generation && current.isNotEmpty() && current != node) {
             node = current
-            homeNode.subtext = "$node · $key"
+            homeNode.text = "$node  ›"
+            checks.start(key)
         }
     }
 
     fun chooseGroup() {
+        if(mode == Mode.Global) { toast("全局模式使用 GLOBAL 策略组"); return }
         if(names.isEmpty()) { toast(host.getString(R.string.home_no_group)); return }
         AlertDialog.Builder(host).setTitle("选择要查看和检测的策略组")
             .setSingleChoiceItems(names.toTypedArray(),names.indexOf(group)){ d,i ->
@@ -160,11 +215,11 @@ internal class PulsePanel(private val host: MainActivity, design: MainDesign) {
         sampleJob?.cancel()
         if (!active) return
         val epoch=generation
-        val key=group.ifEmpty{"DIRECT"}
+        val key=this.key
         sampleJob=host.launch {
             while(isActive && generation==epoch) {
                 val start=android.os.SystemClock.elapsedRealtime()
-                val ms=runCatching { withClash { JSONObject(probe(key,false)).getInt("ms") } }.getOrDefault(-1)
+                val ms=runCatching { withClash { JSONObject(probe(key,0)).getInt("ms") } }.getOrDefault(-1)
                 ensureActive()
                 if(epoch!=generation) break
                 if(group.isNotEmpty()){
@@ -174,7 +229,8 @@ internal class PulsePanel(private val host: MainActivity, design: MainDesign) {
                         node=actual
                         result.visibility=View.GONE
                         quality.clear()
-                        homeNode.subtext = "$node · $key"
+                        homeNode.text = "$node  ›"
+            checks.start(key)
                     }
                 }
                 quality.add(ms)
@@ -184,7 +240,7 @@ internal class PulsePanel(private val host: MainActivity, design: MainDesign) {
     }
     private fun exit() {
         if(exitJob?.isActive==true) return
-        val key=group.ifEmpty{"DIRECT"}
+        val key=this.key
         val requested=generation
         AlertDialog.Builder(host).setTitle("检测 $key 的公网出口")
             .setMessage("通过此策略向 ipwho.is 发起一次 HTTPS 查询。对方会看到出口 IP，结果仅代表本次请求。")
@@ -194,7 +250,7 @@ internal class PulsePanel(private val host: MainActivity, design: MainDesign) {
                 exitJob=host.launch {
                     result.visibility=View.VISIBLE
                     result.text="正在查询…"
-                    val data=runCatching { withClash { JSONObject(probe(key,true)) } }.getOrNull()
+                    val data=runCatching { withClash { JSONObject(probe(key,1)) } }.getOrNull()
                     ensureActive()
                     if(epoch!=generation) return@launch
                     result.text=if(data==null || !data.has("ip")) "出口查询失败 · 点击重试" else

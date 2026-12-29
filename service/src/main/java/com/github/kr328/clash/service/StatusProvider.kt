@@ -62,8 +62,11 @@ class StatusProvider : ContentProvider() {
 
         private const val CLASH_SERVICE_RUNNING_FILE = "service_running.lock"
 
+        @Volatile var startedAt = 0L
+            private set
         var serviceRunning: Boolean = false
             set(value) {
+                startedAt = if(value) android.os.SystemClock.elapsedRealtime() else 0L
                 field = value
 
                 shouldStartClashOnBoot = value

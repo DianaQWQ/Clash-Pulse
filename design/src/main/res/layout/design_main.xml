@@ -5,92 +5,17 @@
         <variable
             name="self"
             type="com.github.kr328.clash.design.MainDesign" />
-        <variable
-            name="clashRunning"
-            type="boolean" />
-        <variable
-            name="profileName"
-            type="String" />
-        <variable
-            name="colorClashStarted"
-            type="int" />
-        <variable
-            name="colorClashStopped"
-            type="int" />
-
-        <import type="com.github.kr328.clash.design.MainDesign.Request" />
     </data>
-
     <androidx.coordinatorlayout.widget.CoordinatorLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:paddingStart="@{self.surface.insets.start}"
-        android:paddingEnd="@{self.surface.insets.end}">
-
-        <ScrollView
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:scrollbars="none">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                
-                android:clipToPadding="false"
-                android:orientation="vertical"
-                android:paddingHorizontal="@dimen/main_padding_horizontal"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:background="#f6e5ec"
+        android:paddingStart="@{self.surface.insets.start}" android:paddingEnd="@{self.surface.insets.end}">
+        <ScrollView android:layout_width="match_parent" android:layout_height="match_parent"
+            android:fillViewport="true" android:scrollbars="none">
+            <com.github.kr328.clash.design.GlassHome android:id="@+id/home"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:paddingTop="@{self.surface.insets.top}"
-                android:paddingBottom="@{self.surface.insets.bottom}">
-
-                <LinearLayout android:layout_width="match_parent" android:layout_height="68dp" android:gravity="center_vertical">
-                    <ImageView android:layout_width="36dp" android:layout_height="36dp" android:src="@drawable/ic_clash"/>
-                    <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                        android:layout_marginStart="10dp" android:text="Clash Pulse" android:textSize="23sp" android:fontFamily="sans-serif-medium"/>
-                    <ImageButton android:layout_width="48dp" android:layout_height="48dp" android:contentDescription="@string/home_more"
-                        android:id="@+id/home_menu" android:background="?attr/selectableItemBackgroundBorderless"
-                        android:tint="?attr/colorControlNormal" android:src="@drawable/ic_baseline_settings"/>
-                </LinearLayout>
-                <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content"
-                    app:cardCornerRadius="22dp" app:cardElevation="0dp" android:onClick="@{() -> self.request(Request.ToggleStatus)}"
-                    app:cardBackgroundColor="@{clashRunning ? colorClashStarted : colorClashStopped}">
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:padding="16dp">
-                        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
-                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="25sp"
-                                android:textColor="#ffffff" android:fontFamily="sans-serif-medium" android:text="@{clashRunning ? @string/running : @string/stopped}"/>
-                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="5dp"
-                                android:textColor="#e0edff" android:text="@{clashRunning ? @string/home_tap_stop : @string/tap_to_start}"/>
-                        </LinearLayout>
-                        <ImageView android:layout_width="56dp" android:layout_height="56dp" android:src="@drawable/home_power"/>
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
-                <com.google.android.material.card.MaterialCardView
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp" app:cardCornerRadius="18dp" app:cardElevation="1dp">
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                        android:orientation="vertical">
-                        <com.github.kr328.clash.design.view.LargeActionLabel
-                            android:layout_width="match_parent" android:layout_height="wrap_content"
-                            android:onClick="@{() -> self.request(Request.OpenProfiles)}"
-                            app:icon="@drawable/ic_baseline_view_list" app:text="@string/profile"
-                            app:subtext="@{profileName != null ? profileName : @string/not_selected}" />
-                        <com.github.kr328.clash.design.view.LargeActionLabel
-                            android:id="@+id/home_node"
-                            android:layout_width="match_parent" android:layout_height="wrap_content"
-                            app:icon="@drawable/ic_baseline_apps" app:text="@string/home_node" />
-                    </LinearLayout>
-                </com.google.android.material.card.MaterialCardView>
-                <com.google.android.material.card.MaterialCardView
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp" app:cardCornerRadius="18dp" app:cardElevation="1dp">
-                    <com.github.kr328.clash.design.SpeedGraph android:id="@+id/speed"
-                        android:layout_width="match_parent" android:layout_height="wrap_content"/>
-                </com.google.android.material.card.MaterialCardView>
-                <com.github.kr328.clash.design.view.LargeActionLabel
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:onClick="@{() -> self.request(Request.OpenClaudeAudit)}"
-                    app:icon="@drawable/ic_baseline_vpn_lock" app:text="@string/claude_audit" />
-            </LinearLayout>
+                android:paddingBottom="@{self.surface.insets.bottom}"/>
         </ScrollView>
     </androidx.coordinatorlayout.widget.CoordinatorLayout>
 </layout>

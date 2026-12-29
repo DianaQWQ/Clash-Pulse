@@ -72,8 +72,9 @@ class ClashManager(private val context: Context) : IClashManager,
         return Clash.queryTunnelState()
     }
 
-    override suspend fun probe(group: String, exitIp: Boolean): String = withContext(Dispatchers.IO) { Clash.probe(group, exitIp) }
+    override suspend fun probe(group: String, target: Int): String = withContext(Dispatchers.IO) { Clash.probe(group, target) }
 
+    override fun queryStartedAt(): Long = StatusProvider.startedAt
     override fun queryTrafficNow(): Long = Clash.queryTrafficNow()
 
     override fun queryTrafficTotal(): Long {

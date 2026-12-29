@@ -45,7 +45,7 @@ object Clash {
     fun audit(action: String, ids: String) = Bridge.nativeReadClaudeAudit(action,ids)
     fun diagnose(group: String, host: String) = Bridge.nativeDoctor(group,host)
 
-    fun probe(group: String, exitIp: Boolean) = Bridge.nativePulseProbe(group, exitIp)
+    fun probe(group: String, target: Int) = Bridge.nativePulseProbe(group, target)
     fun queryTrafficNow(): Traffic {
         return Bridge.nativeQueryTrafficNow()
     }

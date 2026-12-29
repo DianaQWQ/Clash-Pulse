@@ -74,9 +74,9 @@ Java_com_github_kr328_clash_core_bridge_Bridge_nativeDoctor(JNIEnv *env, jobject
 }
 
 JNIEXPORT jstring JNICALL
-Java_com_github_kr328_clash_core_bridge_Bridge_nativePulseProbe(JNIEnv *env, jobject thiz, jstring group, jboolean exit_ip) {
+Java_com_github_kr328_clash_core_bridge_Bridge_nativePulseProbe(JNIEnv *env, jobject thiz, jstring group, jint target) {
     scoped_string name = get_string(group);
-    scoped_string response = pulseProbe(name, exit_ip);
+    scoped_string response = pulseProbe(name, target);
     return new_string(response);
 }
 

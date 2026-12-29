@@ -22,6 +22,7 @@ import com.github.kr328.clash.util.stopClashService
 import com.github.kr328.clash.util.withClash
 import com.github.kr328.clash.util.withProfile
 import com.github.kr328.clash.core.bridge.*
+import com.github.kr328.clash.core.util.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.selects.select
@@ -89,6 +90,7 @@ class MainActivity : BaseActivity<MainDesign>() {
                 if (clashRunning && activityStarted) {
                     ticker.onReceive {
                         design.fetchTraffic()
+                        panel.updateTime()
                         panel.refreshAutomaticNode()
                     }
                 }
@@ -97,7 +99,7 @@ class MainActivity : BaseActivity<MainDesign>() {
     }
 
     private fun installHomeMenu(design: MainDesign) {
-        val button = design.root.findViewById<android.view.View>(DesignR.id.home_menu)
+        val button = design.home.menu
         button.setOnClickListener {
             android.widget.PopupMenu(this, button).apply {
                 fun item(label: Int, action: () -> Unit) {
@@ -127,9 +129,10 @@ class MainActivity : BaseActivity<MainDesign>() {
     }
 
     private suspend fun MainDesign.fetchTraffic() {
-        withClash {
-            setTraffic(queryTrafficNow())
-        }
+        val (now,total) = withClash { queryTrafficNow() to queryTrafficTotal() }
+        setTraffic(now)
+        val summary = "本次连接累计  ↓ ${total.trafficDownload()}   ↑ ${total.trafficUpload()}"
+        if(home.total.text != summary) home.total.text = summary
     }
 
     private suspend fun MainDesign.startClash() {

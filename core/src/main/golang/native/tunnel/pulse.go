@@ -12,14 +12,20 @@ import (
 )
 
 // Dial the requested adapter, never silently fall back to the platform route.
-func Probe(group string, exit bool) map[string]any {
+func Probe(group string, target int) map[string]any {
 	fail := map[string]any{"ms": -1}
 	p := tunnel.Proxies()[group]
 	if p == nil {
 		return fail
 	}
 	host, path := "www.gstatic.com", "/generate_204"
-	if exit {
+	sites := [...]string{"claude.ai", "chatgpt.com", "gemini.google.com", "github.com", "www.google.com", "www.youtube.com", "www.cloudflare.com", "www.bilibili.com"}
+	if target < 0 || target >= len(sites)+2 {
+		return fail
+	}
+	if target >= 2 {
+		host, path = sites[target-2], "/"
+	} else if target == 1 {
 		host, path = "ipwho.is", "/"
 	}
 	tr := &http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
@@ -28,13 +34,26 @@ func Probe(group string, exit bool) map[string]any {
 	defer tr.CloseIdleConnections()
 	client := http.Client{Transport: tr, Timeout: 6 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	start := time.Now()
-	res, err := client.Get("https://" + host + path)
+	req, err := http.NewRequest(http.MethodGet, "https://"+host+path, nil)
 	if err != nil {
+		return fail
+	}
+	if target >= 2 {
+		req.Method = http.MethodHead
+	}
+	res, err := client.Do(req)
+	if err != nil {
+		if e, ok := err.(net.Error); ok && e.Timeout() {
+			fail["timeout"] = true
+		}
 		return fail
 	}
 	defer res.Body.Close()
 	ms := time.Since(start).Milliseconds()
-	if !exit {
+	if target >= 2 {
+		return map[string]any{"ms": ms, "status": res.StatusCode}
+	}
+	if target == 0 {
 		if res.StatusCode != 204 {
 			return fail
 		}

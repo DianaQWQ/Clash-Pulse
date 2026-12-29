@@ -9,20 +9,20 @@ import com.github.kr328.clash.design.util.resolveThemedColor
 import com.github.kr328.clash.core.util.scaleTraffic
 import java.util.ArrayDeque
 
-class SpeedGraph(context: Context, attrs: AttributeSet) : View(context, attrs) {
+class SpeedGraph(context: Context, attrs: AttributeSet?) : View(context, attrs) {
     private data class Point(val time: Long, val rx: Float, val tx: Float)
     private val points = ArrayDeque<Point>()
     private val dp = resources.displayMetrics.density
     private val sp = resources.displayMetrics.scaledDensity.coerceIn(dp,1.25f*dp)
-    private val dark = Color.red(context.resolveThemedColor(com.google.android.material.R.attr.colorSurface)) < 128
-    private val blue = Color.parseColor(if(dark) "#85BEFF" else "#155FCC")
-    private val mint = Color.parseColor(if(dark) "#47D9BA" else "#007961")
+    private val dark = false
+    private val blue = Color.parseColor(if(dark) "#85BEFF" else "#284b7a")
+    private val mint = Color.parseColor(if(dark) "#47D9BA" else "#438c87")
     private val ink = Color.parseColor(if(dark) "#F4F6FF" else "#162942")
     private val muted = Color.parseColor(if(dark) "#B5C1D4" else "#576A80")
     private val zh = resources.configuration.locale.language == "zh"
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
-    private val title = if(zh) "实时网速" else "Live traffic"
+    private val title = if(zh) "流量统计" else "Live traffic"
     private val download = if(zh) "↓ 下载" else "↓ Download"
     private val upload = if(zh) "↑ 上传" else "↑ Upload"
     private val wait = if(zh) "等待流量数据" else "Waiting for data"
@@ -41,7 +41,8 @@ class SpeedGraph(context: Context, attrs: AttributeSet) : View(context, attrs) {
         while(points.isNotEmpty() && t-points.first.time > 60000L) points.removeFirst()
         val p = Point(t, bytes(now and 0xffffffffL), bytes(now ushr 32))
         points.addLast(p)
-        contentDescription = "$title · $download ${rate(p.rx)} · $upload ${rate(p.tx)}"
+        val description = "$title · $download ${rate(p.rx)} · $upload ${rate(p.tx)}"
+        if(description != contentDescription) contentDescription = description
         invalidate()
     }
 
@@ -51,13 +52,13 @@ class SpeedGraph(context: Context, attrs: AttributeSet) : View(context, attrs) {
         else -> "${v.toInt()} B/s"
     }
     override fun onMeasure(w: Int, h: Int) {
-        setMeasuredDimension(MeasureSpec.getSize(w), (108*dp+91*sp).toInt())
+        setMeasuredDimension(MeasureSpec.getSize(w), (85*dp+85*sp).toInt())
     }
 
     override fun onDraw(c: Canvas) {
-        val l = 18*dp
+        val l = 1*dp
         val r = width-l
-        val top = 95*sp
+        val top = 89*sp
         val bottom = height-24*dp
         fun text(s:String,x:Float,y:Float,size:Int,color:Int,align:Paint.Align=Paint.Align.LEFT) {
             paint.reset()
@@ -68,8 +69,8 @@ class SpeedGraph(context: Context, attrs: AttributeSet) : View(context, attrs) {
             paint.isFakeBoldText=size>=16
             c.drawText(s,x,y,paint)
         }
-        text(title,l,24*sp,17,ink)
-        text(if(zh) "最近 60 秒" else "Last 60 s",r,24*sp,12,muted,Paint.Align.RIGHT)
+        text(title,l,20*sp,14,ink)
+        text(if(zh) "最近 60 秒" else "Last 60 s",r,20*sp,12,muted,Paint.Align.RIGHT)
         val last=points.peekLast()
         val mid=width/2f
         val size=if(width/sp<310) 14 else 17

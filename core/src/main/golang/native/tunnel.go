@@ -12,8 +12,8 @@ import (
 )
 
 //export pulseProbe
-func pulseProbe(group C.c_string, exit C.int) *C.char {
-	return marshalJson(tunnel.Probe(C.GoString(group), exit != 0))
+func pulseProbe(group C.c_string, target C.int) *C.char {
+	return marshalJson(tunnel.Probe(C.GoString(group), int(target)))
 }
 
 //export readClaudeAudit

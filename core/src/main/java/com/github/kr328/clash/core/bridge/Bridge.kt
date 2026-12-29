@@ -16,7 +16,7 @@ object Bridge {
     external fun nativeQueryTunnelState(): String
     external fun nativeReadClaudeAudit(action: String, ids: String): String
     external fun nativeDoctor(group: String, host: String): String
-    external fun nativePulseProbe(group: String, exitIp: Boolean): String
+    external fun nativePulseProbe(group: String, target: Int): String
     external fun nativeQueryTrafficNow(): Long
     external fun nativeQueryTrafficTotal(): Long
     external fun nativeNotifyDnsChanged(dnsList: String)
