@@ -1,6 +1,5 @@
 package com.github.kr328.clash
 
-import android.app.ProgressDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -32,7 +31,7 @@ internal class PulseUpdates(private val host: BaseActivity<*>) {
     private fun toast(s:String)=Toast.makeText(host,s,Toast.LENGTH_LONG).show()
     fun settings() {
         val auto=CheckBox(host).apply {
-            text="启动时自动检查 · 每天最多一次"
+            text="启动时自动检查 · 成功后间隔一天，失败后重试"
             isChecked=prefs.getBoolean("auto",true)
             setOnCheckedChangeListener { _,on -> prefs.edit().putBoolean("auto",on).apply() }
         }
@@ -82,8 +81,13 @@ internal class PulseUpdates(private val host: BaseActivity<*>) {
     fun check(manual:Boolean){
         if(job?.isActive==true) return
         val now=System.currentTimeMillis()
-        if(!manual && (!prefs.getBoolean("auto",true) || now-prefs.getLong("last",0) in 0L until 86400000L)) return
-        prefs.edit().putLong("last",now).apply()
+        if (!manual && (!prefs.getBoolean("auto", true) || !PulsePolicy.updateDue(
+                now, prefs.getLong("lastSuccess", 0), prefs.getLong("lastAttempt", 0),
+                prefs.getInt("failures", 0)))) return
+        prefs.edit().putLong("lastAttempt", now).apply()
+        fun success() {
+            prefs.edit().putLong("lastSuccess", System.currentTimeMillis()).putInt("failures", 0).apply()
+        }
         if(manual) toast("正在检查 GitHub Releases…")
         job=host.launch {
             try{
@@ -91,10 +95,11 @@ internal class PulseUpdates(private val host: BaseActivity<*>) {
                 if(!visible())return@launch
                 val code=m.getInt("code")
                 if(code<=local.versionCode){
+                    success()
                     if(manual)toast("已是最新版本 "+local.versionName)
                     return@launch
                 }
-                if(!manual && code==prefs.getInt("skip",-1))return@launch
+                if(!manual && code==prefs.getInt("skip",-1)) { success(); return@launch }
                 val files=m.getJSONObject("files")
                 val abi=Build.SUPPORTED_ABIS.firstOrNull { files.has(it) } ?: "universal"
                 val file=files.getJSONObject(abi)
@@ -106,19 +111,31 @@ internal class PulseUpdates(private val host: BaseActivity<*>) {
                     .setNeutralButton("跳过此版"){_,_->prefs.edit().putInt("skip",code).apply()}
                     .setPositiveButton("下载更新"){_,_-> download("$repo/download/v$version/Clash-Pulse-$version-$abi.apk",code,file)}
                     .show()
-            }catch(e:CancellationException){throw e}
-            catch(e:Exception){if(manual && visible())toast("无法获取或验证更新，请检查 GitHub 连接")}
+                success()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (prefs.getLong("lastAttempt", 0) == now) {
+                    prefs.edit().putInt("failures", (prefs.getInt("failures", 0) + 1).coerceAtMost(3)).apply()
+                }
+                if (manual && visible()) toast("无法获取或验证更新，请检查 GitHub 连接")
+            }
         }
     }
 
     private fun download(url:String,code:Int,info:JSONObject){
-        val dialog=ProgressDialog(host).apply{
-            setTitle("下载并验证安装包")
-            setProgressStyle(ProgressDialog.STYLE_HORIZONTAL)
-            max=100
-            setOnCancelListener {job?.cancel()}
-            show()
+        val bar = ProgressBar(host, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            val pad = (20 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad, pad, pad)
         }
+        val dialog = AlertDialog.Builder(host)
+            .setTitle("下载并验证安装包")
+            .setView(bar)
+            .setNegativeButton("取消") { _, _ -> job?.cancel() }
+            .create()
+        dialog.setOnCancelListener { job?.cancel() }
+        dialog.show()
         job=host.launch {
             try{
                 val apk=withContext(Dispatchers.IO){
@@ -145,7 +162,7 @@ internal class PulseUpdates(private val host: BaseActivity<*>) {
                                         out.write(bytes,0,n)
                                         digest.update(bytes,0,n)
                                         val next=(count*100/expected).toInt()
-                                        if(next!=percent){percent=next;withContext(Dispatchers.Main){dialog.progress=next}}
+                                        if(next!=percent){percent=next;withContext(Dispatchers.Main){bar.progress=next}}
                                     }
                                     require(count==expected)
                                 }

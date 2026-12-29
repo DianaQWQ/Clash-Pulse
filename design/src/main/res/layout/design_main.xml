@@ -8,11 +8,11 @@
     </data>
     <androidx.coordinatorlayout.widget.CoordinatorLayout
         android:layout_width="match_parent" android:layout_height="match_parent"
-        android:background="#f6e5ec"
+        android:background="?android:attr/windowBackground"
         android:paddingStart="@{self.surface.insets.start}" android:paddingEnd="@{self.surface.insets.end}">
         <ScrollView android:layout_width="match_parent" android:layout_height="match_parent"
             android:fillViewport="true" android:scrollbars="none">
-            <com.github.kr328.clash.design.GlassHome android:id="@+id/home"
+            <com.github.kr328.clash.design.PulseHome android:id="@+id/home"
                 android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:paddingTop="@{self.surface.insets.top}"
                 android:paddingBottom="@{self.surface.insets.bottom}"/>

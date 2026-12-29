@@ -6,17 +6,15 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.view.View
 import com.github.kr328.clash.common.compat.getDrawableCompat
-import com.github.kr328.clash.design.PulseGlass
-import com.github.kr328.clash.design.R
+import com.github.kr328.clash.design.PulseMotion
 
 class ProxyView(
     context: Context,
     config: ProxyViewConfig,
 ) : View(context) {
 
-    private val surface = context.getDrawableCompat(R.drawable.pulse_surface)
     init {
-        PulseGlass.press(this)
+        PulseMotion.press(this)
         background = context.getDrawableCompat(config.clickableBackground)
     }
 
@@ -79,10 +77,6 @@ class ProxyView(
         val inset = state.config.layoutPadding
         val radius = state.config.cardRadius
         paint.isAntiAlias = true
-        surface?.apply {
-            setBounds(inset.toInt(),inset.toInt(),(width-inset).toInt(),(height-inset).toInt())
-            draw(canvas)
-        }
         val path = state.path
         path.reset()
         path.addRoundRect(inset,inset,width-inset,height-inset,radius,radius,Path.Direction.CW)

@@ -46,7 +46,7 @@ abstract class BaseActivity<D : Design<*>> : AppCompatActivity(),
             field = value
             if (value != null) {
                 if (value !is com.github.kr328.clash.design.MainDesign)
-                    com.github.kr328.clash.design.PulseGlass.install(value.root)
+                    com.github.kr328.clash.design.PulseMotion.enter(value.root)
                 setContentView(value.root)
             } else {
                 setContentView(View(this))
@@ -205,7 +205,7 @@ abstract class BaseActivity<D : Design<*>> : AppCompatActivity(),
             DayNight.Day -> theme.applyStyle(R.style.AppThemeLight, true)
         }
 
-        if (!com.github.kr328.clash.design.PulseGlass.motionEnabled())
+        if (!com.github.kr328.clash.design.PulseMotion.motionEnabled())
             theme.applyStyle(R.style.PulseStill, true)
         window.isAllowForceDarkCompat = false
         window.isSystemBarsTranslucentCompat = true

@@ -18,12 +18,11 @@ import org.json.JSONObject
 internal class PulsePanel(private val host: MainActivity, design: MainDesign) {
     private val home = design.home
     private val homeNode = home.node
-    private val checks = HomeChecks(host, home)
     private val modes = listOf(Mode.Rule, Mode.Global, Mode.Direct)
     private var mode: Mode? = null
     private var started = 0L
     private var switching: Job? = null
-    private val key get() = if(mode == Mode.Direct || group.isEmpty()) "DIRECT" else group
+    private val key get() = PulsePolicy.route(mode == Mode.Direct, group)
 
     fun updateTime() {
         val seconds = (android.os.SystemClock.elapsedRealtime()-started).coerceAtLeast(0)/1000
@@ -77,114 +76,204 @@ internal class PulsePanel(private val host: MainActivity, design: MainDesign) {
     private var nextNodeRead = 0L
     private var currentProfile=""
     private var generation=0
-    private var sampleJob: Job?=null
+    private val percentiles = TextView(host).apply { gravity = android.view.Gravity.CENTER }
+    private val trend = TextView(host).apply { gravity = android.view.Gravity.CENTER }
+    private val pace = Button(host)
+    private val periods = listOf(10, 15, 30, 60)
+    private var seconds = prefs.getInt("sampleSeconds", 10).takeIf { it in periods } ?: 10
+    private fun foreground() = host.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+    private val history = java.util.ArrayDeque<String>()
+    private var transport = ""
+    private val clock = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT)
+
+    private fun record(text: String) {
+        if (history.size >= 60) history.removeFirst()
+        history.addLast(clock.format(java.util.Date()) + "  " + text)
+    }
+
+    private fun clearWindow() {
+        quality.clear()
+        percentiles.text = quality.window.percentiles
+        trend.text = quality.window.trend
+        home.metrics.forEach { it.text = "—" }
+    }
+
+    private val checks = HomeChecks(host, home, { failures ->
+        PulsePolicy.interval(seconds, toolsDialog?.isShowing == true, failures)
+    }, {
+        val epoch = generation
+        host.launch {
+            if (epoch == generation && active && foreground()) refresh(true, currentProfile)
+        }
+    }) { ms, network ->
+        if (network != transport) {
+            if (transport.isNotEmpty()) {
+                record("网络变化：$transport → $network")
+                clearWindow()
+            }
+            transport = network
+        }
+        quality.add(ms)
+        val label = if (ms < 0) "失败" else "$ms ms"
+        record("$network · " + node.ifEmpty { key } + " · $label")
+        percentiles.text = quality.window.percentiles
+        trend.text = quality.window.trend
+        quality.window.summary.forEachIndexed { i, value -> home.updateText(home.metrics[i], value) }
+    }
     private var exitJob: Job?=null
     private var active=false
     private fun toast(s:String) = Toast.makeText(host,s,Toast.LENGTH_LONG).show()
     init {
+        home.quality.setOnClickListener { showNetworkTools() }
         home.modes.forEachIndexed { i, button -> button.setOnClickListener { changeMode(modes[i]) } }
         homeNode.setOnClickListener { chooseNode() }
         tools.addView(quality, -1, (230 * density).toInt())
+        tools.addView(percentiles, -1, -2)
+        tools.addView(trend, -1, -2)
+        pace.text = "首页采样间隔 · $seconds 秒"
+        pace.setOnClickListener {
+            AlertDialog.Builder(host).setTitle("首页采样间隔")
+                .setSingleChoiceItems(periods.map { "$it 秒" }.toTypedArray(), periods.indexOf(seconds)) { dialog, i ->
+                    seconds = periods[i]
+                    prefs.edit().putInt("sampleSeconds", seconds).apply()
+                    pace.text = "首页采样间隔 · $seconds 秒"
+                    checks.reschedule()
+                    dialog.dismiss()
+                }.show()
+        }
+        tools.addView(pace, -1, -2)
+        tools.addView(Button(host).apply {
+            text = "近期采样与网络变化"
+            setOnClickListener {
+                AlertDialog.Builder(host).setTitle("最近 60 条 · 仅本页内存")
+                    .setMessage(history.toList().asReversed().joinToString("\n").ifEmpty { "暂无记录" })
+                    .setNeutralButton("清空") { _, _ -> history.clear() }
+                    .setPositiveButton(android.R.string.ok, null).show()
+            }
+        })
         tools.addView(Button(host).apply { text = "检测出口"; setOnClickListener { exit() } })
         tools.addView(result, -1, -2)
     }
 
     fun showNetworkTools() {
-        if (!active || toolsDialog?.isShowing == true) return
+        if (!active || toolsDialog != null || !foreground()) return
         val dialog = AlertDialog.Builder(host)
-            .setTitle(group.ifEmpty { "DIRECT" })
-            .setView(tools)
+            .setTitle(key)
+            .setView(ScrollView(host).apply { addView(tools, -1, -2) })
             .setPositiveButton(android.R.string.ok, null)
             .create()
         toolsDialog = dialog
         dialog.setOnDismissListener {
-            stopSamples()
+            stopExit()
             (tools.parent as? android.view.ViewGroup)?.removeView(tools)
             toolsDialog = null
+            checks.reschedule()
         }
         dialog.show()
-        monitor()
+        checks.reschedule()
     }
 
     fun stop() {
         checks.stop()
+        nextNodeRead = Long.MAX_VALUE
         generation++
         toolsDialog?.dismiss()
-        stopSamples()
+        stopExit()
+        clearWindow()
     }
 
-    private fun stopSamples() {
-        sampleJob?.cancel()
+    private fun stopExit() {
         exitJob?.cancel()
         result.visibility = View.GONE
-        quality.clear()
     }
 
     suspend fun refresh(enabled:Boolean, profile:String) {
         stop()
+        val epoch = generation
+        if (!enabled || profile != currentProfile) { history.clear(); transport = "" }
         currentProfile=profile
         active=enabled
+        // Resolve the state into locals. No suspended, stale refresh can overwrite a newer one.
         val state = if (enabled) withClash {
-            queryTunnelState().mode to queryProxyGroupNames(false)
+            Triple(queryTunnelState().mode, queryProxyGroupNames(false), queryStartedAt())
         } else null
-        mode=state?.first
-        home.select(modes.indexOf(mode))
-        home.modes.forEach { it.isEnabled=enabled; it.alpha=if(enabled) 1f else .55f }
-        started=if(enabled) withClash { queryStartedAt() } else 0L
-        updateTime()
-        val prefix=if(UiStore(host).enableVpn) "VPN" else "代理"
-        home.status.text=prefix + if(enabled) " 已连接" else " 未连接"
-        names = state?.second.orEmpty()
-        group = if(mode == Mode.Global && "GLOBAL" in names) "GLOBAL" else prefs.getString("group:$profile", null)?.takeIf { it in names }
-            ?: defaultGroup()
-        homeNode.isEnabled = enabled && group.isNotEmpty()
-        val selectedGroup = group.takeIf { it.isNotEmpty() }?.let { name ->
-            withClash { queryProxyGroup(name, ProxySort.Default) }
+        if (epoch != generation) return
+        val nextMode = state?.first
+        val nextNames = state?.second.orEmpty()
+        val saved = prefs.getString("group:$profile", null)
+        val nextGroup = when {
+            nextMode == Mode.Direct || nextNames.isEmpty() -> ""
+            nextMode == Mode.Global && "GLOBAL" in nextNames -> "GLOBAL"
+            saved != null && saved in nextNames -> saved
+            else -> withClash { queryProxyGroupNames(true) }.firstOrNull { it in nextNames } ?: nextNames.first()
         }
-        node = selectedGroup?.now.orEmpty()
-        nextNodeRead = 0L
-        homeNode.text = when {
+        if (epoch != generation) return
+        val selectedNode = if (nextGroup.isNotEmpty()) {
+            withClash { JSONObject(probe(nextGroup, -1)).optString("node") }
+        } else ""
+        if (epoch != generation || (enabled && !foreground())) return
+        mode = nextMode
+        names = nextNames
+        group = nextGroup
+        node = selectedNode
+        started = state?.third ?: 0L
+        home.select(modes.indexOf(mode))
+        home.modes.forEach { it.isEnabled = enabled; it.alpha = if (enabled) 1f else .55f }
+        homeNode.isEnabled = enabled && group.isNotEmpty()
+        updateTime()
+        val prefix = if (UiStore(host).enableVpn) "VPN" else "代理"
+        home.status.text = prefix + if (enabled) " 已连接" else " 未连接"
+        nextNodeRead = android.os.SystemClock.elapsedRealtime() + 5000L
+        home.updateText(homeNode, when {
             !enabled -> host.getString(R.string.home_node_stopped)
             state?.first == com.github.kr328.clash.core.model.TunnelState.Mode.Direct -> host.getString(R.string.home_direct)
             group.isEmpty() -> host.getString(R.string.home_no_group)
             node.isEmpty() -> group
             else -> "$node  ›"
-        }
-        home.route.text=if(enabled) "$key · HTTPS 延迟 · 每 10 秒更新" else "连接后自动测量 HTTPS 延迟"
-        checks.start(if(enabled) key else "")
-    }
-
-    private suspend fun defaultGroup(): String {
-        if (names.isEmpty()) return ""
-        return withClash { queryProxyGroupNames(true) }.firstOrNull { it in names } ?: names.first()
+        })
+        home.route.text=if(enabled) "$key · HTTPS 延迟" else "连接后自动测量 HTTPS 延迟"
+        checks.start(if (enabled) key else "", node)
     }
 
     suspend fun refreshAutomaticNode() {
         val now = android.os.SystemClock.elapsedRealtime()
-        if (!active || group.isEmpty() || now < nextNodeRead) return
+        if (!active || mode == Mode.Direct || group.isEmpty() || now < nextNodeRead) return
         nextNodeRead = now + 5_000
         val key = group
         val snapshot = generation
-        val current = withClash { queryProxyGroup(key, ProxySort.Default).now }
+        val current = try {
+            withClash { JSONObject(probe(key, -1)).optString("node") }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return
+        }
+        if (!foreground()) return
         if (snapshot == generation && current.isNotEmpty() && current != node) {
+            generation++
             node = current
-            homeNode.text = "$node  ›"
-            checks.start(key)
+            home.updateText(homeNode, "$node  ›")
+            clearWindow()
+            stopExit()
+            checks.start(key, node)
         }
     }
 
     fun chooseGroup() {
+        if(mode == Mode.Direct) { toast("直连模式使用 DIRECT"); return }
         if(mode == Mode.Global) { toast("全局模式使用 GLOBAL 策略组"); return }
         if(names.isEmpty()) { toast(host.getString(R.string.home_no_group)); return }
+        val epoch = generation
         AlertDialog.Builder(host).setTitle("选择要查看和检测的策略组")
             .setSingleChoiceItems(names.toTypedArray(),names.indexOf(group)){ d,i ->
                 d.dismiss()
+                if (epoch != generation || !foreground()) return@setSingleChoiceItems
                 prefs.edit().putString("group:"+currentProfile,names[i]).apply()
                 host.launch { refresh(active,currentProfile) }
             }.show()
     }
     private fun chooseNode() {
-        if(!active || group.isEmpty()) return
+        if(!active || mode == Mode.Direct || group.isEmpty()) return
         host.launch {
             val key=group
             val epoch=generation
@@ -204,38 +293,13 @@ internal class PulsePanel(private val host: MainActivity, design: MainDesign) {
                     if(epoch==generation && target!=g.now) host.launch {
                         if(epoch!=generation) return@launch
                         stop()
+                        val request = generation
                         val ok=withClash { patchSelector(key,target) && queryProxyGroup(key,ProxySort.Default).now==target }
+                        if (request != generation) return@launch
                         if(!ok) toast("切换失败，已重新读取内核选择")
                         refresh(active,currentProfile)
                     }
                 }.show()
-        }
-    }
-    private fun monitor() {
-        sampleJob?.cancel()
-        if (!active) return
-        val epoch=generation
-        val key=this.key
-        sampleJob=host.launch {
-            while(isActive && generation==epoch) {
-                val start=android.os.SystemClock.elapsedRealtime()
-                val ms=runCatching { withClash { JSONObject(probe(key,0)).getInt("ms") } }.getOrDefault(-1)
-                ensureActive()
-                if(epoch!=generation) break
-                if(group.isNotEmpty()){
-                    val actual=withClash {queryProxyGroup(key,ProxySort.Default).now}
-                    if(epoch!=generation) break
-                    if(actual!=node){
-                        node=actual
-                        result.visibility=View.GONE
-                        quality.clear()
-                        homeNode.text = "$node  ›"
-            checks.start(key)
-                    }
-                }
-                quality.add(ms)
-                delay(maxOf(500L,5000L+start-android.os.SystemClock.elapsedRealtime()))
-            }
         }
     }
     private fun exit() {
@@ -252,8 +316,12 @@ internal class PulsePanel(private val host: MainActivity, design: MainDesign) {
                     result.text="正在查询…"
                     val data=runCatching { withClash { JSONObject(probe(key,1)) } }.getOrNull()
                     ensureActive()
-                    if(epoch!=generation) return@launch
-                    result.text=if(data==null || !data.has("ip")) "出口查询失败 · 点击重试" else
+                    if(epoch!=generation || !foreground()) return@launch
+                    if (data != null && !PulsePolicy.accepts(node, data.optString("node"), data.optBoolean("changed"))) {
+                        result.text = "节点已变化，请重新检测"
+                        return@launch
+                    }
+                    result.text=if(data==null || !data.has("ip")) "出口查询失败 · 请重新检测" else
                         data.getString("ip")+"  ·  "+data.optString("country")+" "+data.optString("region")+"\n"+
                         data.optString("isp")+"  ·  AS"+data.optInt("asn")
                 }
@@ -263,14 +331,21 @@ internal class PulsePanel(private val host: MainActivity, design: MainDesign) {
 
 internal class Quality(host: MainActivity,private val blue:Int): View(host) {
     private val d=resources.displayMetrics.density
+    private val sp=android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 1f, resources.displayMetrics)
+        .coerceIn(d, 1.35f*d)
     private val ink=TextView(host).currentTextColor
     private val p=Paint(Paint.ANTI_ALIAS_FLAG)
-    private val points=mutableListOf<Int>()
+    val window = QualityWindow()
+    private val points get() = window.points
     private var metric=0
     private val titles=listOf("HTTPS 延迟","平均抖动","失败率")
     init {
         contentDescription="切换延迟、抖动或失败率曲线"
-        setOnClickListener { metric=(metric+1)%3; invalidate() }
+        setOnClickListener {
+            metric = (metric + 1) % 3
+            updateDescription()
+            invalidate()
+        }
     }
     override fun onTouchEvent(event:android.view.MotionEvent):Boolean {
         if(event.actionMasked==android.view.MotionEvent.ACTION_UP && event.y<65*d) {
@@ -278,29 +353,31 @@ internal class Quality(host: MainActivity,private val blue:Int): View(host) {
         }
         return super.onTouchEvent(event)
     }
-    fun clear(){ points.clear();invalidate() }
-    fun add(v:Int){
-        points.add(v)
-        if(points.size>12)points.removeAt(0)
+    fun clear() {
+        window.clear()
+        contentDescription = "等待网络质量样本"
         invalidate()
+    }
+    fun add(v: Int) {
+        window.add(v)
+        updateDescription()
+        invalidate()
+    }
+    private fun updateDescription() {
+        contentDescription = "当前曲线：" + titles[metric] + "。" + titles.zip(window.summary).joinToString("，") { it.first + it.second } +
+            "。轻点切换曲线。"
     }
     override fun onDraw(c:Canvas) {
         fun label(s:String,x:Float,y:Float,color:Int=ink,size:Int=12) {
-            p.color=color;p.textSize=size*d;p.textAlign=Paint.Align.CENTER
+            p.color=color;p.textSize=size*sp;p.textAlign=Paint.Align.CENTER
+            val limit = if (y <= 46f) width/3f - 6*d else width - 8*d
+            val measured = p.measureText(s)
+            if (measured > limit && limit > 0f) p.textSize *= limit / measured
             c.drawText(s,x,y*d,p)
         }
         val n=points.size
-        val diffs=points.zipWithNext().filter{it.first>=0 && it.second>=0}.map{kotlin.math.abs(it.second-it.first)}
-        val last=points.lastOrNull()
-        val values=listOf(when {last==null->"…";last<0->"失败";else->"$last ms"},
-            if(diffs.isEmpty()) "—" else "${diffs.average().toInt()} ms",if(n==0)"—" else "${100*points.count{it<0}/n}%")
-        val series=points.indices.map { i ->
-            when(metric){
-                1 -> if(i==0 || points[i]<0 || points[i-1]<0) -1 else kotlin.math.abs(points[i]-points[i-1])
-                2 -> points.take(i+1).count{it<0}*100/(i+1)
-                else -> points[i]
-            }
-        }
+        val values = window.summary
+        val series = window.series(metric)
         val unit=if(metric==2) "%" else " ms"
         for(i in 0..2){
             val x=width*(i+.5f)/3
@@ -338,6 +415,6 @@ internal class Quality(host: MainActivity,private val blue:Int): View(host) {
         }
         val caption=listOf("延迟 · × 请求失败","相邻成功请求的延迟差","窗口内累计失败率")[metric]
         label("$n / 12 次  ·  $caption",width/2f,196f)
-        label("www.gstatic.com  ·  约 5 秒一次",width/2f,216f,blue)
+        label("详情约 5 秒一次 · 连续失败后降频",width/2f,216f,blue)
     }
 }

@@ -2,7 +2,7 @@ package com.github.kr328.clash
 
 import android.content.Intent
 import android.graphics.Color
-import com.github.kr328.clash.design.PulseGlass
+import com.github.kr328.clash.design.PulseMotion
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
@@ -72,7 +72,7 @@ class ClaudeAuditActivity : BaseActivity<ClaudeAuditDesign>() {
             minHeight=dp(46)
             gravity=Gravity.CENTER
             setBackgroundResource(if(primary) DR.drawable.pulse_primary else DR.drawable.pulse_row)
-            PulseGlass.press(this)
+            PulseMotion.press(this)
             layoutParams=LinearLayout.LayoutParams(if(row)0 else -1,-2,if(row)1f else 0f).apply{topMargin=dp(6); if(row) { marginStart=dp(3); marginEnd=dp(3) }}
             isFocusable=true
             setOnClickListener{click()}
@@ -298,7 +298,7 @@ class ClaudeAuditActivity : BaseActivity<ClaudeAuditDesign>() {
 
     private fun toggleDiagnostics() {
         val expand = diagnostics.visibility != View.VISIBLE
-        if(expand) PulseGlass.reveal(diagnostics)
+        if(expand) PulseMotion.reveal(diagnostics)
         diagnostics.visibility = if (expand) View.VISIBLE else View.GONE
         diagnosticToggle.text = if (expand) "网络诊断  ▴" else "网络诊断  ▾"
         if (expand) {

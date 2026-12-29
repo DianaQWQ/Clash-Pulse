@@ -40,7 +40,7 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
     suspend fun setClashRunning(running: Boolean) {
         withContext(Dispatchers.Main) {
             home.status.text = if(running) "已连接" else "未连接"
-            home.power.alpha = if(running) 1f else .64f
+            home.setConnected(running)
             if(!running) home.total.text="本次连接累计  —"
             if(!running) home.graph.clear()
         }

@@ -39,7 +39,7 @@ class MainActivity : BaseActivity<MainDesign>() {
         installHomeMenu(design)
 
         panel = PulsePanel(this,design)
-        design.fetch()
+        // ActivityStart is queued even when binding finishes after onStart.
         PulseUpdates(this).check(false)
 
         val ticker = ticker(TimeUnit.SECONDS.toMillis(1))

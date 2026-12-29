@@ -3,6 +3,7 @@ package tunnel
 import (
 	"context"
 	"encoding/json"
+	"github.com/metacubex/mihomo/adapter/outboundgroup"
 	C "github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/tunnel"
 	"io"
@@ -12,11 +13,26 @@ import (
 )
 
 // Dial the requested adapter, never silently fall back to the platform route.
-func Probe(group string, target int) map[string]any {
+func Probe(group string, target int) (result map[string]any) {
 	fail := map[string]any{"ms": -1}
 	p := tunnel.Proxies()[group]
 	if p == nil {
+		fail["error"] = "group"
 		return fail
+	}
+	if g, ok := p.Adapter().(outboundgroup.ProxyGroup); ok {
+		before := g.Now()
+		// Local selector snapshot only. Avoid serializing all group members on each tick.
+		if target == -1 {
+			return map[string]any{"node": before, "ms": -1}
+		}
+		defer func() {
+			after := g.Now()
+			if before != after {
+				result = map[string]any{"ms": -1, "changed": true}
+			}
+			result["node"] = after
+		}()
 	}
 	host, path := "www.gstatic.com", "/generate_204"
 	sites := [...]string{"claude.ai", "chatgpt.com", "gemini.google.com", "github.com", "www.google.com", "www.youtube.com", "www.cloudflare.com", "www.bilibili.com"}
@@ -28,8 +44,12 @@ func Probe(group string, target int) map[string]any {
 	} else if target == 1 {
 		host, path = "ipwho.is", "/"
 	}
+	var phases probePhases
 	tr := &http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
-		return p.DialContext(ctx, &C.Metadata{Host: host, DstPort: 443, NetWork: C.TCP, Type: C.INNER})
+		startDial := time.Now()
+		conn, err := p.DialContext(ctx, &C.Metadata{Host: host, DstPort: 443, NetWork: C.TCP, Type: C.INNER})
+		phases.dial.Store(time.Since(startDial).Microseconds() + 1)
+		return conn, err
 	}}
 	defer tr.CloseIdleConnections()
 	client := http.Client{Transport: tr, Timeout: 6 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -41,20 +61,21 @@ func Probe(group string, target int) map[string]any {
 	if target >= 2 {
 		req.Method = http.MethodHead
 	}
-	res, err := client.Do(req)
+	res, err := client.Do(phases.trace(req))
 	if err != nil {
-		if e, ok := err.(net.Error); ok && e.Timeout() {
-			fail["timeout"] = true
-		}
+		phases.describe(fail, err)
 		return fail
 	}
 	defer res.Body.Close()
 	ms := time.Since(start).Milliseconds()
 	if target >= 2 {
-		return map[string]any{"ms": ms, "status": res.StatusCode}
+		out := map[string]any{"ms": ms, "status": res.StatusCode}
+		phases.describe(out, nil)
+		return out
 	}
 	if target == 0 {
 		if res.StatusCode != 204 {
+			fail["status"] = res.StatusCode
 			return fail
 		}
 		return map[string]any{"ms": ms}

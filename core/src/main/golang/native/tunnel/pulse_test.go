@@ -27,6 +27,9 @@ func TestPulseSelection(t *testing.T) {
 	if !PatchSelector("Test", "Second") || g.Now() != "Second" {
 		t.Fatal("valid selection failed")
 	}
+	if snapshot := Probe("Test", -1); snapshot["node"] != "Second" || snapshot["ms"] != -1 {
+		t.Fatal("wrong local snapshot", snapshot)
+	}
 	if PatchSelector("Test", "removed") || g.Now() != "Second" {
 		t.Fatal("accepted a stale node")
 	}

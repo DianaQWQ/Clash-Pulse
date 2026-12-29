@@ -47,9 +47,6 @@
         <attr name="android:background" />
         <attr name="android:foreground" />
     </declare-styleable>
-    <attr name="pulseGlassTop" format="color" />
-    <attr name="pulseGlassMiddle" format="color" />
-    <attr name="pulseGlassBottom" format="color" />
     <attr name="pulseBar" format="color" />
     <attr name="pulsePressMotion" format="reference" />
     <attr name="pulseTapMotion" format="reference" />

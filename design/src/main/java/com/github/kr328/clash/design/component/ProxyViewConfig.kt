@@ -14,10 +14,10 @@ class ProxyViewConfig(val context: Context, var proxyLine: Int) {
         context.resolveThemedResourceId(android.R.attr.selectableItemBackground)
 
     private val dark = Color.red(colorSurface) < 128
-    val selectedControl = if (dark) Color.WHITE else 0xff183769.toInt()
-    val selectedBackground = if (dark) 0xb0445f9a.toInt() else 0x9899bdf8.toInt()
-    val unselectedControl = if (dark) 0xfff6edf9.toInt() else 0xff282743.toInt()
-    val unselectedBackground = 0x00ffffff
+    val selectedControl = if (dark) Color.WHITE else 0xff004CA8.toInt()
+    val selectedBackground = if (dark) 0xff11345b.toInt() else 0xffdcecff.toInt()
+    val unselectedControl = if (dark) 0xfff2f2f7.toInt() else 0xff1c1c1e.toInt()
+    val unselectedBackground = context.resolveThemedColor(R.attr.pulseBar)
 
     val layoutPadding = context.getPixels(R.dimen.proxy_layout_padding).toFloat()
     val contentPadding
