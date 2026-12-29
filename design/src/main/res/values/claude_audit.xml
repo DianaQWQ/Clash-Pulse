@@ -1,4 +1,12 @@
 <resources>
-    <string name="claude_audit">App connections</string>
+    <string name="claude_audit">Troubleshoot connection</string>
     <string name="network_doctor">Network diagnostics</string>
+    <string name="home_node">Nodes</string>
+    <string name="home_node_stopped">Start to select</string>
+    <string name="home_tap_stop">Tap to stop</string>
+    <string name="home_more">More</string>
+    <string name="home_groups">Home policy group</string>
+    <string name="home_network_tools">Network quality and exit</string>
+    <string name="home_no_group">No selectable group</string>
+    <string name="home_direct">Direct mode</string>
 </resources>

@@ -27,7 +27,6 @@ class ClaudeAuditActivity : BaseActivity<ClaudeAuditDesign>() {
     private val targets = listOf("www.gstatic.com","claude.ai","chatgpt.com","gemini.google.com","github.com")
     private val apps=linkedMapOf<String,String>()
     private var selected=listOf<String>()
-    private val doctor by lazy { intent.getBooleanExtra("doctor",false) }
     private val dark by lazy { Color.red(resolveThemedColor(com.google.android.material.R.attr.colorSurface))<128 }
     private val ink by lazy { Color.parseColor(if(dark)"#EAF1FB" else "#152D47") }
     private val muted by lazy { Color.parseColor(if(dark)"#BACADB" else "#4E647A") }
@@ -84,17 +83,13 @@ class ClaudeAuditActivity : BaseActivity<ClaudeAuditDesign>() {
     private fun open(i:Intent?) {
         if(i==null || runCatching { startActivity(i) }.isFailure)toast("当前用户下无法打开此应用")
     }
-    private fun otherPage() {
-        if(intent.getBooleanExtra("nested",false)) finish()
-        else open(Intent(this,ClaudeAuditActivity::class.java).putExtra("doctor",!doctor).putExtra("nested",true))
-    }
     private fun syncSelection(){
         selected=prefs.getString("chosen",null)?.split(',')?.filter{it.isNotEmpty()}?.take(8)
             ?: known.keys.filter{it in apps}
     }
 
     override suspend fun main(){
-        title=getString(if(doctor)DR.string.network_doctor else DR.string.claude_audit)
+        title=getString(DR.string.claude_audit)
         val ui=ClaudeAuditDesign(this)
         setContentDesign(ui)
         body=ui.content
@@ -109,10 +104,11 @@ class ClaudeAuditActivity : BaseActivity<ClaudeAuditDesign>() {
         apps.putAll(entries)
         syncSelection()
         body.removeView(loading)
-        if(doctor){doctorPage();loadGroups()} else {auditPage();refresh("read")}
+        auditPage()
+        refresh("read")
         val polling=launch {
             while(isActive){
-                if(activityStarted && !doctor && stop.visibility==View.VISIBLE)refresh("read")
+                if(activityStarted && stop.visibility==View.VISIBLE)refresh("read")
                 delay(1500)
             }
         }
@@ -121,14 +117,16 @@ class ClaudeAuditActivity : BaseActivity<ClaudeAuditDesign>() {
                 when(event){
                     Event.ActivityStart -> {
                         syncSelection()
-                        if(doctor)loadGroups() else refresh("read")
+                        refresh("read")
+                        if (::diagnostics.isInitialized && diagnostics.visibility == View.VISIBLE) loadGroups()
                     }
                     Event.ProfileLoaded,Event.ClashStop,Event.ServiceRecreated,Event.ClashStart -> {
                         operation?.cancel()
-                        if(doctor){
+                        refresh("clear")
+                        if (::diagnostics.isInitialized && diagnostics.visibility == View.VISIBLE) {
                             output.removeAllViews()
                             loadGroups()
-                        }else refresh("clear")
+                        }
                     }
                     else -> Unit
                 }
@@ -188,7 +186,8 @@ class ClaudeAuditActivity : BaseActivity<ClaudeAuditDesign>() {
         stop=controls.button("停止检查"){launch{refresh("stop")}}
         controls.button("清空记录"){launch{refresh("clear")}}
         list=body.block()
-        body.button("智能网络诊断  ›"){otherPage()}
+        diagnosticToggle = body.button("网络诊断  ▾") { toggleDiagnostics() }
+        diagnostics = body.block().apply { visibility = View.GONE }
         body.block(horizontal=true).apply{
             button("网络设置"){open(Intent(this@ClaudeAuditActivity,NetworkSettingsActivity::class.java))}
             button("系统 VPN"){open(Intent(Settings.ACTION_VPN_SETTINGS))}
@@ -215,7 +214,6 @@ class ClaudeAuditActivity : BaseActivity<ClaudeAuditDesign>() {
             val r=JSONObject(withClash{audit(action,selection.joinToString(","))})
             if(selection!=selected)return false
             snapshot=r
-            if(doctor)return true
             val states=r.getJSONObject("apps")
             val seconds=selected.maxOfOrNull{states.optJSONObject(it)?.optJSONObject("stats")?.optInt("seconds")?:0}?:0
             val valid=selected.count{issue(states.getJSONObject(it))==null}
@@ -248,6 +246,14 @@ class ClaudeAuditActivity : BaseActivity<ClaudeAuditDesign>() {
                         else {
                             label(summary(stats),15,if(stats.optInt("direct")+stats.optInt("failed")>0)warn else ink)
                             label(counts(stats),13)
+                            val recent = stats.optJSONArray("routes")
+                            val latest = recent?.optJSONObject(recent.length() - 1)
+                            if (latest != null) {
+                                val rule = latest.optString("rule").ifBlank { "本次连接未报告命中规则" }
+                                label(rule, 14, ink).apply { maxLines = 2 }
+                                label(latest.optString("target"), 12).apply { maxLines = 1
+                                    ellipsize = android.text.TextUtils.TruncateAt.END }
+                            }
                         }
                         block(horizontal=true).apply{
                             if(id in apps)button("打开应用"){open(packageManager.getLaunchIntentForPackage(id))}
@@ -286,11 +292,28 @@ class ClaudeAuditActivity : BaseActivity<ClaudeAuditDesign>() {
     }
 
 
+    private lateinit var diagnostics: LinearLayout
+    private lateinit var diagnosticToggle: TextView
+    private lateinit var doctorStatus: TextView
+    private lateinit var doctorStart: TextView
+
+    private fun toggleDiagnostics() {
+        val expand = diagnostics.visibility != View.VISIBLE
+        diagnostics.visibility = if (expand) View.VISIBLE else View.GONE
+        diagnosticToggle.text = if (expand) "网络诊断  ▴" else "网络诊断  ▾"
+        if (expand) {
+            if (!::policy.isInitialized) doctorPage()
+            launch { loadGroups() }
+        } else {
+            operation?.cancel()
+        }
+    }
+
     private lateinit var policy:TextView
     private lateinit var target:TextView
     private fun doctorPage(){
         host=targets.first()
-        val card=body.block(card=true)
+        val card=diagnostics.block(card=true)
         card.label("选择探测路径",18,ink)
         policy=card.button("读取策略组…"){
             if(groups.isNotEmpty()) AlertDialog.Builder(this).setTitle("探测策略组")
@@ -300,19 +323,18 @@ class ClaudeAuditActivity : BaseActivity<ClaudeAuditDesign>() {
             AlertDialog.Builder(this).setTitle("选择目标服务")
                 .setItems(targets.toTypedArray()){_,i->host=targets[i];changed()}.show()
         }
-        status=card.label("",13)
-        start=card.button("开始诊断",true){runDoctor()}
-        output=body.block()
-        body.button("应用连接检查  ›"){otherPage()}
-        body.button("查看代理与节点  ›"){if(clashRunning)open(Intent(this,ProxyActivity::class.java))else toast("请先启动 Clash")}
-        body.label("探测只检查网络层。即使网站返回成功，也不能证明登录、账号权限或模型调用正常。不会发送聊天内容或账号凭据。",13)
+        doctorStatus=card.label("",13)
+        doctorStart=card.button("开始诊断",true){runDoctor()}
+        output=diagnostics.block()
+        diagnostics.button("查看代理与节点  ›"){if(clashRunning)open(Intent(this,ProxyActivity::class.java))else toast("请先启动 Clash")}
+        diagnostics.label("探测只检查网络层。即使网站返回成功，也不能证明登录、账号权限或模型调用正常。不会发送聊天内容或账号凭据。",13)
         changed()
     }
     private fun changed(){
         output.removeAllViews()
         policy.text=if(group.isBlank())"暂无可用策略组" else "策略组  ·  $group  ▾"
         target.text="目标  ·  $host  ▾"
-        status.text=if(!clashRunning)"请先启动 Clash。未运行时可检查本地状态。" else
+        doctorStatus.text=if(!clashRunning)"请先启动 Clash。未运行时可检查本地状态。" else
             "点击后使用内核 DNS，并经所选策略请求目标站和 www.gstatic.com。站点可见该次出口 IP。"
     }
     private suspend fun loadGroups(){
@@ -331,8 +353,8 @@ class ClaudeAuditActivity : BaseActivity<ClaudeAuditDesign>() {
     private fun runDoctor(){
         if(operation?.isActive==true)return
         operation=launch{
-            start.isEnabled=false
-            start.text="诊断中…"
+            doctorStart.isEnabled=false
+            doctorStart.text="诊断中…"
             policy.isEnabled=false
             target.isEnabled=false
             output.removeAllViews()
@@ -411,8 +433,8 @@ class ClaudeAuditActivity : BaseActivity<ClaudeAuditDesign>() {
             }catch(e:CancellationException){throw e}
             catch(e:Exception){result("诊断未完成","请检查服务状态或重新载入配置。",true)}
             finally{
-                start.isEnabled=true
-                start.text="重新诊断"
+                doctorStart.isEnabled=true
+                doctorStart.text="重新诊断"
                 target.isEnabled=true
                 policy.isEnabled=true
             }

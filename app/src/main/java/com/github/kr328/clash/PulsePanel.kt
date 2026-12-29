@@ -6,7 +6,6 @@ import android.widget.*
 import androidx.appcompat.app.AlertDialog
 import com.github.kr328.clash.core.model.ProxySort
 import com.github.kr328.clash.design.MainDesign
-import com.github.kr328.clash.design.SpeedGraph
 import com.github.kr328.clash.design.R
 import com.github.kr328.clash.design.util.resolveThemedColor
 import com.github.kr328.clash.util.withClash
@@ -14,53 +13,65 @@ import kotlinx.coroutines.*
 import org.json.JSONObject
 
 internal class PulsePanel(private val host: MainActivity, design: MainDesign) {
-    private val root = design.root
-    private val card = root.findViewById<LinearLayout>(R.id.pulse_panel)
-    private val graph = root.findViewById<SpeedGraph>(R.id.speed)
-    private val tabs = root.findViewById<LinearLayout>(R.id.pulse_tabs)
-    private val prefs = host.getSharedPreferences("pulse",0)
+    private val homeNode = design.root.findViewById<com.github.kr328.clash.design.view.LargeActionLabel>(R.id.home_node)
+    private val prefs = host.getSharedPreferences("pulse", 0)
     private val density = host.resources.displayMetrics.density
-    private val dark = Color.red(host.resolveThemedColor(com.google.android.material.R.attr.colorSurface))<128
-    private val blue = Color.parseColor(if(dark) "#8FC4FF" else "#1759B2")
-    private fun row(parent: LinearLayout, title:String, weight:Float=0f, action:()->Unit):TextView =
-        TextView(host).apply {
-            text=title
-            textSize=14f
-            setTextColor(blue)
-            gravity=android.view.Gravity.CENTER
-            minHeight=(46*density).toInt()
-            setPadding(10,6,10,6)
-            setOnClickListener { action() }
-            parent.addView(this,LinearLayout.LayoutParams(if(weight>0) 0 else -1,-2,weight))
-        }
-    private val speedTab = row(tabs,"实时网速",1f){ monitor(false) }
-    private val qualityTab = row(tabs,"网络质量",1f){ monitor(true) }
-    private val top=LinearLayout(host).also { card.addView(it) }
-    private val groupLabel=row(top,"选择策略组",1f){ chooseGroup() }
-    private val exitLabel=row(top,"检测出口",.7f){ exit() }
-    private val nodeLabel=row(card,""){ chooseNode() }
-    private val result=row(card,""){ exit() }.apply { visibility=View.GONE }
-    private val quality=Quality(host,blue).also { (graph.parent as android.view.ViewGroup).addView(it,-1,(230*density).toInt()) }
+    private val dark = Color.red(host.resolveThemedColor(com.google.android.material.R.attr.colorSurface)) < 128
+    private val blue = Color.parseColor(if (dark) "#8FC4FF" else "#1759B2")
+    private val tools = LinearLayout(host).apply { orientation = LinearLayout.VERTICAL }
+    private val quality = Quality(host, blue)
+    private val result = TextView(host).apply {
+        gravity = android.view.Gravity.CENTER
+        setPadding(16, 8, 16, 16)
+        visibility = View.GONE
+    }
+    private var toolsDialog: AlertDialog? = null
+
     private var names=listOf<String>()
     private var group=""
     private var node=""
-    private var nodePrefix=""
-    private var nodeSummary=""
+    private var automatic = false
+    private var nextNodeRead = 0L
     private var currentProfile=""
     private var generation=0
-    private var watching=false
     private var sampleJob: Job?=null
     private var exitJob: Job?=null
     private var active=false
     private fun toast(s:String) = Toast.makeText(host,s,Toast.LENGTH_LONG).show()
-    init { monitor(false) }
+    init {
+        homeNode.setOnClickListener { chooseNode() }
+        tools.addView(quality, -1, (230 * density).toInt())
+        tools.addView(Button(host).apply { text = "检测出口"; setOnClickListener { exit() } })
+        tools.addView(result, -1, -2)
+    }
+
+    fun showNetworkTools() {
+        if (!active || toolsDialog?.isShowing == true) return
+        val dialog = AlertDialog.Builder(host)
+            .setTitle(group.ifEmpty { "DIRECT" })
+            .setView(tools)
+            .setPositiveButton(android.R.string.ok, null)
+            .create()
+        toolsDialog = dialog
+        dialog.setOnDismissListener {
+            stopSamples()
+            (tools.parent as? android.view.ViewGroup)?.removeView(tools)
+            toolsDialog = null
+        }
+        dialog.show()
+        monitor()
+    }
 
     fun stop() {
         generation++
+        toolsDialog?.dismiss()
+        stopSamples()
+    }
+
+    private fun stopSamples() {
         sampleJob?.cancel()
         exitJob?.cancel()
-        exitLabel.text="检测出口"
-        result.visibility=View.GONE
+        result.visibility = View.GONE
         quality.clear()
     }
 
@@ -68,30 +79,48 @@ internal class PulsePanel(private val host: MainActivity, design: MainDesign) {
         stop()
         currentProfile=profile
         active=enabled
-        card.visibility=if(enabled) View.VISIBLE else View.GONE
-        tabs.visibility=card.visibility
-        names=if(enabled) withClash { queryProxyGroupNames(false) } else emptyList()
-        group=prefs.getString("group:"+profile,null)?.takeIf{it in names} ?: names.firstOrNull().orEmpty()
-        if(group.isEmpty()) {
-            groupLabel.text="直连探测"
-            nodeSummary="无可用策略组 · 使用 DIRECT"
-            nodeLabel.text=nodeSummary
-            node=""
-        } else {
-            val g=withClash { queryProxyGroup(group,ProxySort.Default) }
-            node=g.now
-            groupLabel.text="策略组  ·  $group  ▾"
-            val delay=g.proxies.firstOrNull{it.name==node}?.delay
-            val ms=if(delay!=null && delay in 1..65534) "$delay ms" else "未测速"
-            nodePrefix=if(g.type=="Selector") "切换节点  ›  " else "自动选择  ·  "
-            nodeSummary=nodePrefix+node+"   /   "+ms
-            nodeLabel.text=nodeSummary
+        val state = if (enabled) withClash {
+            queryTunnelState().mode to queryProxyGroupNames(false)
+        } else null
+        names = state?.second.orEmpty()
+        group = prefs.getString("group:$profile", null)?.takeIf { it in names }
+            ?: defaultGroup()
+        homeNode.isEnabled = enabled && group.isNotEmpty()
+        val selectedGroup = group.takeIf { it.isNotEmpty() }?.let { name ->
+            withClash { queryProxyGroup(name, ProxySort.Default) }
         }
-        monitor(enabled && watching)
+        node = selectedGroup?.now.orEmpty()
+        automatic = selectedGroup != null && selectedGroup.type !in listOf("Selector", "Unknown")
+        nextNodeRead = 0L
+        homeNode.subtext = when {
+            !enabled -> host.getString(R.string.home_node_stopped)
+            state?.first == com.github.kr328.clash.core.model.TunnelState.Mode.Direct -> host.getString(R.string.home_direct)
+            group.isEmpty() -> host.getString(R.string.home_no_group)
+            node.isEmpty() -> group
+            else -> "$node · $group"
+        }
     }
 
-    private fun chooseGroup() {
-        if(names.isEmpty()) return
+    private suspend fun defaultGroup(): String {
+        if (names.isEmpty()) return ""
+        return withClash { queryProxyGroupNames(true) }.firstOrNull { it in names } ?: names.first()
+    }
+
+    suspend fun refreshAutomaticNode() {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!active || !automatic || now < nextNodeRead) return
+        nextNodeRead = now + 5_000
+        val key = group
+        val snapshot = generation
+        val current = withClash { queryProxyGroup(key, ProxySort.Default).now }
+        if (snapshot == generation && current.isNotEmpty() && current != node) {
+            node = current
+            homeNode.subtext = "$node · $key"
+        }
+    }
+
+    fun chooseGroup() {
+        if(names.isEmpty()) { toast(host.getString(R.string.home_no_group)); return }
         AlertDialog.Builder(host).setTitle("选择要查看和检测的策略组")
             .setSingleChoiceItems(names.toTypedArray(),names.indexOf(group)){ d,i ->
                 d.dismiss()
@@ -100,19 +129,25 @@ internal class PulsePanel(private val host: MainActivity, design: MainDesign) {
             }.show()
     }
     private fun chooseNode() {
-        if(group.isEmpty()) return
+        if(!active || group.isEmpty()) return
         host.launch {
             val key=group
             val epoch=generation
             val g=withClash { queryProxyGroup(key,ProxySort.Default) }
             if(epoch!=generation) return@launch
-            if(g.type!="Selector") { toast("自动策略组无法手动切换"); return@launch }
+            if(g.type!="Selector") {
+                AlertDialog.Builder(host).setTitle(key).setMessage("此策略组自动选节点。")
+                    .setNeutralButton("选择首页策略组") { _, _ -> chooseGroup() }
+                    .setPositiveButton(android.R.string.ok, null).show()
+                return@launch
+            }
             val choices=g.proxies.map { it.name + if(it.delay in 1..65534) " · ${it.delay} ms" else "" }
             AlertDialog.Builder(host).setTitle(key)
                 .setSingleChoiceItems(choices.toTypedArray(),g.proxies.indexOfFirst{it.name==g.now}){ d,i ->
                     d.dismiss()
                     val target=g.proxies[i].name
                     if(epoch==generation && target!=g.now) host.launch {
+                        if(epoch!=generation) return@launch
                         stop()
                         val ok=withClash { patchSelector(key,target) && queryProxyGroup(key,ProxySort.Default).now==target }
                         if(!ok) toast("切换失败，已重新读取内核选择")
@@ -121,17 +156,9 @@ internal class PulsePanel(private val host: MainActivity, design: MainDesign) {
                 }.show()
         }
     }
-    private fun monitor(on:Boolean) {
-        watching=on
-        graph.visibility=if(on) View.GONE else View.VISIBLE
-        quality.visibility=if(on) View.VISIBLE else View.GONE
-        speedTab.alpha=if(on) .6f else 1f
-        qualityTab.alpha=if(on) 1f else .6f
-        speedTab.setTypeface(null,if(on) 0 else 1)
-        qualityTab.setTypeface(null,if(on) 1 else 0)
+    private fun monitor() {
         sampleJob?.cancel()
-        if(!on) {quality.clear(); nodeLabel.text=nodeSummary}
-        if(!on || !active) return
+        if (!active) return
         val epoch=generation
         val key=group.ifEmpty{"DIRECT"}
         sampleJob=host.launch {
@@ -147,11 +174,8 @@ internal class PulsePanel(private val host: MainActivity, design: MainDesign) {
                         node=actual
                         result.visibility=View.GONE
                         quality.clear()
-                        nodeSummary=nodePrefix+node
-                        nodeLabel.text=nodeSummary+"   /   等待探测"
-                        continue
+                        homeNode.subtext = "$node · $key"
                     }
-                    nodeLabel.text=nodePrefix+node+if(ms<0)"   /   探测失败" else "   /   HTTPS $ms ms"
                 }
                 quality.add(ms)
                 delay(maxOf(500L,5000L+start-android.os.SystemClock.elapsedRealtime()))

@@ -3,12 +3,9 @@ package com.github.kr328.clash.design
 import android.content.Context
 import android.view.View
 import androidx.appcompat.app.AlertDialog
-import com.github.kr328.clash.core.model.TunnelState
-import com.github.kr328.clash.core.util.trafficTotal
 import com.github.kr328.clash.design.databinding.DesignAboutBinding
 import com.github.kr328.clash.design.databinding.DesignMainBinding
 import com.github.kr328.clash.design.util.layoutInflater
-import com.github.kr328.clash.design.util.resolveThemedColor
 import com.github.kr328.clash.design.util.root
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -20,7 +17,6 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
         OpenProfiles,
         OpenProviders,
         OpenClaudeAudit,
-        OpenDoctor,
         OpenLogs,
         OpenSettings,
         OpenHelp,
@@ -48,29 +44,7 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
 
     suspend fun pauseGraph() = withContext(Dispatchers.Main) { binding.speed.clear() }
 
-    suspend fun setForwarded(value: Long, now: Long) {
-        withContext(Dispatchers.Main) {
-            binding.forwarded = value.trafficTotal()
-            binding.speed.add(now)
-        }
-    }
-
-    suspend fun setMode(mode: TunnelState.Mode) {
-        withContext(Dispatchers.Main) {
-            binding.mode = when (mode) {
-                TunnelState.Mode.Direct -> context.getString(R.string.direct_mode)
-                TunnelState.Mode.Global -> context.getString(R.string.global_mode)
-                TunnelState.Mode.Rule -> context.getString(R.string.rule_mode)
-                else -> context.getString(R.string.rule_mode)
-            }
-        }
-    }
-
-    suspend fun setHasProviders(has: Boolean) {
-        withContext(Dispatchers.Main) {
-            binding.hasProviders = has
-        }
-    }
+    suspend fun setTraffic(now: Long) = withContext(Dispatchers.Main) { binding.speed.add(now) }
 
     suspend fun showAbout(versionName: String) {
         withContext(Dispatchers.Main) {

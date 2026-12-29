@@ -51,14 +51,14 @@ class SpeedGraph(context: Context, attrs: AttributeSet) : View(context, attrs) {
         else -> "${v.toInt()} B/s"
     }
     override fun onMeasure(w: Int, h: Int) {
-        setMeasuredDimension(MeasureSpec.getSize(w), (136*dp+104*sp).toInt())
+        setMeasuredDimension(MeasureSpec.getSize(w), (108*dp+91*sp).toInt())
     }
 
     override fun onDraw(c: Canvas) {
         val l = 18*dp
         val r = width-l
-        val top = 109*sp
-        val bottom = height-30*dp
+        val top = 95*sp
+        val bottom = height-24*dp
         fun text(s:String,x:Float,y:Float,size:Int,color:Int,align:Paint.Align=Paint.Align.LEFT) {
             paint.reset()
             paint.isAntiAlias = true
@@ -68,15 +68,15 @@ class SpeedGraph(context: Context, attrs: AttributeSet) : View(context, attrs) {
             paint.isFakeBoldText=size>=16
             c.drawText(s,x,y,paint)
         }
-        text(title,l,29*sp,17,ink)
-        text(if(zh) "最近 60 秒" else "Last 60 s",r,29*sp,12,muted,Paint.Align.RIGHT)
+        text(title,l,24*sp,17,ink)
+        text(if(zh) "最近 60 秒" else "Last 60 s",r,24*sp,12,muted,Paint.Align.RIGHT)
         val last=points.peekLast()
         val mid=width/2f
         val size=if(width/sp<310) 14 else 17
-        text(download,l,54*sp,13,blue)
-        text(upload,mid,54*sp,13,mint)
-        text(last?.let{ rate(it.rx) } ?: "—",l,77*sp,size,blue)
-        text(last?.let{ rate(it.tx) } ?: "—",mid,77*sp,size,mint)
+        text(download,l,46*sp,13,blue)
+        text(upload,mid,46*sp,13,mint)
+        text(last?.let{ rate(it.rx) } ?: "—",l,65*sp,size,blue)
+        text(last?.let{ rate(it.tx) } ?: "—",mid,65*sp,size,mint)
         val max=maxOf(1024f,points.maxOfOrNull{ maxOf(it.rx,it.tx) } ?: 0f)
         text(rate(max),l,top-5*dp,11,muted)
         for(i in 0..3) {

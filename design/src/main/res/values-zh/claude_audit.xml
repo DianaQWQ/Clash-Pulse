@@ -1,4 +1,12 @@
 <resources>
-    <string name="claude_audit">应用连接检查</string>
+    <string name="claude_audit">排查连接</string>
     <string name="network_doctor">智能网络诊断</string>
+    <string name="home_node">节点</string>
+    <string name="home_node_stopped">启动后可切换</string>
+    <string name="home_tap_stop">点此停止</string>
+    <string name="home_more">更多</string>
+    <string name="home_groups">首页策略组</string>
+    <string name="home_network_tools">网络质量与出口</string>
+    <string name="home_no_group">没有可选策略组</string>
+    <string name="home_direct">直连模式</string>
 </resources>

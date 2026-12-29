@@ -35,6 +35,7 @@ class MainActivity : BaseActivity<MainDesign>() {
         val design = MainDesign(this)
 
         setContentDesign(design)
+        installHomeMenu(design)
 
         panel = PulsePanel(this,design)
         design.fetch()
@@ -68,8 +69,6 @@ class MainActivity : BaseActivity<MainDesign>() {
                             startActivity(ProfilesActivity::class.intent)
                         MainDesign.Request.OpenProviders ->
                             startActivity(ProvidersActivity::class.intent)
-                        MainDesign.Request.OpenDoctor ->
-                            startActivity(ClaudeAuditActivity::class.intent.putExtra("doctor",true))
                         MainDesign.Request.OpenClaudeAudit ->
                             startActivity(ClaudeAuditActivity::class.intent)
                         MainDesign.Request.OpenLogs -> {
@@ -90,24 +89,37 @@ class MainActivity : BaseActivity<MainDesign>() {
                 if (clashRunning && activityStarted) {
                     ticker.onReceive {
                         design.fetchTraffic()
+                        panel.refreshAutomaticNode()
                     }
                 }
             }
         }
     }
 
+    private fun installHomeMenu(design: MainDesign) {
+        val button = design.root.findViewById<android.view.View>(DesignR.id.home_menu)
+        button.setOnClickListener {
+            android.widget.PopupMenu(this, button).apply {
+                fun item(label: Int, action: () -> Unit) {
+                    menu.add(label).setOnMenuItemClickListener { action(); true }
+                }
+                item(DesignR.string.settings) { design.request(MainDesign.Request.OpenSettings) }
+                if (clashRunning) {
+                    item(DesignR.string.proxy) { design.request(MainDesign.Request.OpenProxy) }
+                    item(DesignR.string.home_groups) { panel.chooseGroup() }
+                    item(DesignR.string.home_network_tools) { panel.showNetworkTools() }
+                    item(DesignR.string.providers) { design.request(MainDesign.Request.OpenProviders) }
+                }
+                item(DesignR.string.logs) { design.request(MainDesign.Request.OpenLogs) }
+                item(DesignR.string.help) { design.request(MainDesign.Request.OpenHelp) }
+                item(DesignR.string.about) { design.request(MainDesign.Request.OpenAbout) }
+                show()
+            }
+        }
+    }
+
     private suspend fun MainDesign.fetch() {
         setClashRunning(clashRunning)
-
-        val state = withClash {
-            queryTunnelState()
-        }
-        val providers = withClash {
-            queryProviders()
-        }
-
-        setMode(state.mode)
-        setHasProviders(providers.isNotEmpty())
 
         val profile = withProfile { queryActive() }
         setProfileName(profile?.name)
@@ -116,7 +128,7 @@ class MainActivity : BaseActivity<MainDesign>() {
 
     private suspend fun MainDesign.fetchTraffic() {
         withClash {
-            setForwarded(queryTrafficTotal(), queryTrafficNow())
+            setTraffic(queryTrafficNow())
         }
     }
 
