@@ -6,41 +6,25 @@ import android.widget.*
 import androidx.appcompat.app.AlertDialog
 import com.github.kr328.clash.core.model.ProxySort
 import com.github.kr328.clash.design.MainDesign
-import com.github.kr328.clash.design.SpeedGraph
-import com.github.kr328.clash.design.R
 import com.github.kr328.clash.design.util.resolveThemedColor
 import com.github.kr328.clash.util.withClash
 import kotlinx.coroutines.*
 import org.json.JSONObject
 
 internal class PulsePanel(private val host: MainActivity, design: MainDesign) {
-    private val root = design.root
-    private val card = root.findViewById<LinearLayout>(R.id.pulse_panel)
-    private val graph = root.findViewById<SpeedGraph>(R.id.speed)
-    private val tabs = root.findViewById<LinearLayout>(R.id.pulse_tabs)
+    private val home = design.home
+    private val card = home.routes
+    private val graph = home.graph
+    private val tabs = home.tabs
     private val prefs = host.getSharedPreferences("pulse",0)
     private val density = host.resources.displayMetrics.density
     private val dark = Color.red(host.resolveThemedColor(com.google.android.material.R.attr.colorSurface))<128
     private val blue = Color.parseColor(if(dark) "#8FC4FF" else "#1759B2")
-    private fun row(parent: LinearLayout, title:String, weight:Float=0f, action:()->Unit):TextView =
-        TextView(host).apply {
-            text=title
-            textSize=14f
-            setTextColor(blue)
-            gravity=android.view.Gravity.CENTER
-            minHeight=(46*density).toInt()
-            setPadding(10,6,10,6)
-            setOnClickListener { action() }
-            parent.addView(this,LinearLayout.LayoutParams(if(weight>0) 0 else -1,-2,weight))
-        }
-    private val speedTab = row(tabs,"实时网速",1f){ monitor(false) }
-    private val qualityTab = row(tabs,"网络质量",1f){ monitor(true) }
-    private val top=LinearLayout(host).also { card.addView(it) }
-    private val groupLabel=row(top,"选择策略组",1f){ chooseGroup() }
-    private val exitLabel=row(top,"检测出口",.7f){ exit() }
-    private val nodeLabel=row(card,""){ chooseNode() }
-    private val result=row(card,""){ exit() }.apply { visibility=View.GONE }
-    private val quality=Quality(host,blue).also { (graph.parent as android.view.ViewGroup).addView(it,-1,(230*density).toInt()) }
+    private val groupLabel = home.group
+    private val nodeLabel = home.node
+    private val exitLabel = home.exit
+    private val result = home.result
+    private val quality = Quality(host, blue).also { home.chart.addView(it, -1, (230 * density).toInt()) }
     private var names=listOf<String>()
     private var group=""
     private var node=""
@@ -53,7 +37,15 @@ internal class PulsePanel(private val host: MainActivity, design: MainDesign) {
     private var exitJob: Job?=null
     private var active=false
     private fun toast(s:String) = Toast.makeText(host,s,Toast.LENGTH_LONG).show()
-    init { monitor(false) }
+    init {
+        home.segments[0].setOnClickListener { monitor(false) }
+        home.segments[1].setOnClickListener { monitor(true) }
+        groupLabel.setOnClickListener { chooseGroup() }
+        nodeLabel.setOnClickListener { chooseNode() }
+        exitLabel.setOnClickListener { exit() }
+        result.setOnClickListener { exit() }
+        monitor(false)
+    }
 
     fun stop() {
         generation++
@@ -80,11 +72,11 @@ internal class PulsePanel(private val host: MainActivity, design: MainDesign) {
         } else {
             val g=withClash { queryProxyGroup(group,ProxySort.Default) }
             node=g.now
-            groupLabel.text="策略组  ·  $group  ▾"
+            groupLabel.text="$group  ▾"
             val delay=g.proxies.firstOrNull{it.name==node}?.delay
             val ms=if(delay!=null && delay in 1..65534) "$delay ms" else "未测速"
-            nodePrefix=if(g.type=="Selector") "切换节点  ›  " else "自动选择  ·  "
-            nodeSummary=nodePrefix+node+"   /   "+ms
+            nodePrefix=if(g.type=="Selector") "" else "自动 · "
+            nodeSummary=nodePrefix+node+"  ·  "+ms+if(g.type=="Selector") "  ›" else ""
             nodeLabel.text=nodeSummary
         }
         monitor(enabled && watching)
@@ -125,10 +117,7 @@ internal class PulsePanel(private val host: MainActivity, design: MainDesign) {
         watching=on
         graph.visibility=if(on) View.GONE else View.VISIBLE
         quality.visibility=if(on) View.VISIBLE else View.GONE
-        speedTab.alpha=if(on) .6f else 1f
-        qualityTab.alpha=if(on) 1f else .6f
-        speedTab.setTypeface(null,if(on) 0 else 1)
-        qualityTab.setTypeface(null,if(on) 1 else 0)
+        home.selectTab(if (on) 1 else 0)
         sampleJob?.cancel()
         if(!on) {quality.clear(); nodeLabel.text=nodeSummary}
         if(!on || !active) return

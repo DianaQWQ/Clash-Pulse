@@ -6,12 +6,14 @@
 
 ## 安装和升级
 
-一般的 64 位 Android 手机选 arm64-v8a。架构不确定时选 universal。首次使用请导入自己的合法配置，选中配置后点击首页状态卡启动。安装更新可能中断 VPN，建议先备份重要配置。请勿把订阅、节点凭据或含敏感信息的日志提交到公开仓库。
+一般的 64 位 Android 手机选 arm64-v8a。架构不确定时选 universal。首次使用请导入自己的合法配置，选中配置后点击首页连接开关启动。安装更新可能中断 VPN，建议先备份重要配置。请勿把订阅、节点凭据或含敏感信息的日志提交到公开仓库。
 
-2.2.0 沿用本分支早期 Claude Check 的包名 com.github.metacubex.clash.claudecheck.meta 和发布证书。旧版的版本名称为 2.11.37-claudecheck.2.Meta。Android 依据递增的 versionCode 识别升级，本版为 211040。签名不一致的其他版本无法直接覆盖。
+2.7.0 基于 2.2.0，正式版沿用本分支早期 Claude Check 的包名 com.github.metacubex.clash.claudecheck.meta 和发布证书。旧版的版本名称为 2.11.37-claudecheck.2.Meta。Android 依据递增的 versionCode 识别升级，本版为 211045。签名不一致的其他版本无法直接覆盖。
 发布证书 SHA-256 为 c98cba4685f73ad9ba650e86f8889f0c0fa1174caaaf6fb3bebde5bc8b5314c6。
 
 ## 首页
+
+* 首页显示当前模式。点击右上角更多菜单进入代理、提供商、设置、日志、帮助或关于。网络诊断和应用连接检查保留独立入口。
 
 * 点击策略组名称选择希望查看和探测的组。只有手动选择组支持切换节点。切换后会回读内核，确认实际选择。节点可用性仍需单独探测。
 * 实时网速显示最近 60 秒的内核上传和下载统计，首页暂停时清空。策略组内的历史测速与实时 HTTPS 耗时分开显示。
@@ -44,7 +46,7 @@ Gradle 会在本地子模块应用 core/claude-route-mihomo.patch，并下载规
 发布前同步递增 versionCode 与版本名称，将五个签名 APK 按 Clash-Pulse-版本-架构.apk 命名放在同一目录。使用 JDK 21 在本地生成更新清单，参数应与本次 APK 一致。
 
 ```sh
-java tools/SignRelease.java dist 2.2.0 211040 notes.txt
+java tools/SignRelease.java dist 2.7.0 211045 notes.txt
 ```
 
 校验后将五个 APK 与 pulse.json 一并发布到 v版本 的稳定 Release。请勿公开密钥、签名配置或本地构建缓存。

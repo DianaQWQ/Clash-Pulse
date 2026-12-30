@@ -15,9 +15,9 @@ class ActivityBarLayout @JvmOverloads constructor(
     @StyleRes defStyleRes: Int = 0
 ) : FrameLayout(context, attributeSet, defStyleAttr, defStyleRes) {
     init {
-        alpha = 0.96f
+        alpha = 1f
 
-        setBackgroundColor(context.resolveThemedColor(android.R.attr.windowBackground))
+        setBackgroundColor(context.resolveThemedColor(com.github.kr328.clash.design.R.attr.pulseBar))
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {

@@ -55,6 +55,7 @@ class LargeActionLabel @JvmOverloads constructor(
             isFocusable = focusable(true)
             isClickable = clickable(true)
             background = background() ?: context.selectableItemBackground
+            com.github.kr328.clash.design.PulseMotion.press(this@LargeActionLabel)
         }
 
         context.theme.obtainStyledAttributes(

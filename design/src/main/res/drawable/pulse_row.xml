@@ -1,0 +1,3 @@
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#200078FF">
+    <item android:drawable="@drawable/pulse_surface" />
+</ripple>

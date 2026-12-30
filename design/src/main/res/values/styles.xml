@@ -7,4 +7,29 @@
         <item name="colorControlNormal">@color/color_error</item>
         <item name="android:textColor">@color/color_error</item>
     </style>
+    <style name="PulseRow">
+        <item name="android:background">@drawable/pulse_row</item>
+        <item name="android:stateListAnimator">?attr/pulsePressMotion</item>
+        <item name="android:layout_marginLeft">12dp</item>
+        <item name="android:layout_marginRight">12dp</item>
+        <item name="android:layout_marginTop">4dp</item>
+        <item name="android:layout_marginBottom">4dp</item>
+        <item name="android:elevation">0dp</item>
+    </style>
+    <style name="PulseAlert" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
+        <item name="android:windowBackground">@drawable/pulse_dialog</item>
+        <item name="buttonBarPositiveButtonStyle">@style/PulseDialogAction</item>
+        <item name="buttonBarNegativeButtonStyle">@style/PulseDialogAction</item>
+        <item name="buttonBarNeutralButtonStyle">@style/PulseDialogAction</item>
+    </style>
+    <style name="PulseDialogAction" parent="Widget.MaterialComponents.Button.TextButton.Dialog">
+        <item name="android:stateListAnimator">?attr/pulseTapMotion</item>
+    </style>
+    <style name="PulseMenu" parent="@android:style/Widget.Material.PopupMenu">
+        <item name="android:popupBackground">@drawable/pulse_dialog</item>
+    </style>
+    <style name="PulseStill">
+        <item name="pulsePressMotion">@null</item>
+        <item name="pulseTapMotion">@null</item>
+    </style>
 </resources>

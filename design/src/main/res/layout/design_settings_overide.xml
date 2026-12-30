@@ -53,6 +53,7 @@
                     android:layout_centerVertical="true"
                     android:layout_gravity="end|center_vertical"
                     android:layout_marginStart="@dimen/item_tailing_margin"
+                    android:stateListAnimator="?attr/pulseTapMotion"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:clickable="true"
                     android:contentDescription="@string/reset"

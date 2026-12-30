@@ -5,6 +5,9 @@
     </style>
 
     <style name="AppFullScreenDialogLightBase" parent="Theme.MaterialComponents.Light.Dialog">
+        <item name="pulsePressMotion">@animator/pulse_press</item>
+        <item name="pulseTapMotion">@animator/pulse_tap</item>
+        <item name="pulseBar">#FFFFFF</item>
         <item name="android:windowIsFloating">false</item>
         <item name="android:windowFullscreen">false</item>
         <item name="android:windowNoTitle">true</item>
@@ -15,7 +18,7 @@
 
         <item name="colorPrimary">@color/color_clash_light</item>
         <item name="colorOnPrimary">@android:color/white</item>
-        <item name="colorControlNormal">@android:color/black</item>
+        <item name="colorControlNormal">#1C1C1E</item>
         <item name="colorClashStopped">@color/color_light_clash_stopped</item>
         <item name="colorControlDisabled">@color/color_light_control_disabled</item>
 
@@ -28,6 +31,9 @@
     </style>
 
     <style name="AppFullScreenDialogDarkBase" parent="Theme.MaterialComponents.Dialog">
+        <item name="pulsePressMotion">@animator/pulse_press</item>
+        <item name="pulseTapMotion">@animator/pulse_tap</item>
+        <item name="pulseBar">#1C1C1E</item>
         <item name="android:windowIsFloating">false</item>
         <item name="android:windowFullscreen">false</item>
         <item name="android:windowNoTitle">true</item>
@@ -61,6 +67,9 @@
     </style>
 
     <style name="AppBottomSheetDialogLightBase" parent="Theme.MaterialComponents.Light.BottomSheetDialog">
+        <item name="pulsePressMotion">@animator/pulse_press</item>
+        <item name="pulseTapMotion">@animator/pulse_tap</item>
+        <item name="pulseBar">#FFFFFF</item>
         <item name="android:windowIsFloating">false</item>
         <item name="paddingRightSystemWindowInsets">false</item>
         <item name="paddingBottomSystemWindowInsets">false</item>
@@ -68,7 +77,7 @@
 
         <item name="colorPrimary">@color/color_clash_light</item>
         <item name="colorOnPrimary">@android:color/white</item>
-        <item name="colorControlNormal">@android:color/black</item>
+        <item name="colorControlNormal">#1C1C1E</item>
         <item name="colorClashStopped">@color/color_light_clash_stopped</item>
         <item name="colorControlDisabled">@color/color_light_control_disabled</item>
 
@@ -82,6 +91,9 @@
     </style>
 
     <style name="AppBottomSheetDialogDarkBase" parent="Theme.MaterialComponents.BottomSheetDialog">
+        <item name="pulsePressMotion">@animator/pulse_press</item>
+        <item name="pulseTapMotion">@animator/pulse_tap</item>
+        <item name="pulseBar">#1C1C1E</item>
         <item name="android:windowIsFloating">false</item>
         <item name="paddingRightSystemWindowInsets">false</item>
         <item name="paddingBottomSystemWindowInsets">false</item>
@@ -113,13 +125,18 @@
     </style>
 
     <style name="AppThemeLightBase" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <item name="pulsePressMotion">@animator/pulse_press</item>
+        <item name="pulseTapMotion">@animator/pulse_tap</item>
+        <item name="pulseBar">#FFFFFF</item>
+        <item name="alertDialogTheme">@style/PulseAlert</item>
+        <item name="android:popupMenuStyle">@style/PulseMenu</item>
         <item name="android:windowBackground">@color/color_light_background</item>
         <item name="android:ambientShadowAlpha">0.08</item>
         <item name="android:spotShadowAlpha">0.08</item>
 
         <item name="colorPrimary">@color/color_clash_light</item>
         <item name="colorOnPrimary">@android:color/white</item>
-        <item name="colorControlNormal">@android:color/black</item>
+        <item name="colorControlNormal">#1C1C1E</item>
         <item name="colorClashStopped">@color/color_light_clash_stopped</item>
         <item name="colorControlDisabled">@color/color_light_control_disabled</item>
 
@@ -135,6 +152,11 @@
     </style>
 
     <style name="AppThemeDarkBase" parent="Theme.MaterialComponents.NoActionBar">
+        <item name="pulsePressMotion">@animator/pulse_press</item>
+        <item name="pulseTapMotion">@animator/pulse_tap</item>
+        <item name="pulseBar">#1C1C1E</item>
+        <item name="alertDialogTheme">@style/PulseAlert</item>
+        <item name="android:popupMenuStyle">@style/PulseMenu</item>
         <item name="android:windowBackground">@color/color_dark_background</item>
         <item name="android:ambientShadowAlpha">0.08</item>
         <item name="android:spotShadowAlpha">0.08</item>
